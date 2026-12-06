@@ -226,16 +226,19 @@ const CSS=`
 .jr{font-size:13px;border-left:2px solid var(--bord);padding:3px 0 3px 10px;margin:0 0 4px 6px;color:var(--doux)}.jr b{color:var(--texte);font-weight:600}
 .ong{display:flex;gap:6px;margin:10px 0}.vu{width:100%;height:62vh;border:1px solid var(--bord);border-radius:14px;background:#fff}
 .bx{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.bx .btn{flex:1;min-width:120px;margin:0}
-#bDash{width:40px;height:40px;font-size:17px}`;
+#bDash{width:40px;height:40px;font-size:17px}
+.ac{color:var(--cyan);text-decoration:none;cursor:pointer;border-bottom:1px dotted #42d7ff80}.ac.neuf{color:#c9b8ff;border-color:#c9b8ff80}.ac.gros{display:inline-block;padding:7px 12px;border-radius:10px;background:#42d7ff14;border:1px solid #42d7ff55;margin-top:2px}.ac.gros.neuf{background:#7c5cff22;border-color:#7c5cff88}
+.ci{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px;font-size:12.5px;color:var(--texte)}.ci span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.fi{display:flex;gap:12px;padding:9px 2px;border-bottom:1px solid #ffffff10}.fi:last-child{border:0}.fi>span{width:22px;text-align:center;flex:none;font-size:17px}.fi small{display:block;font-size:11.5px;color:var(--doux);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}.fi div{min-width:0;font-size:14.5px;word-break:break-word}`;
 const st=document.createElement('style');st.textContent=CSS;document.head.append(st);
 const app=document.createElement('div');app.id='eqApp';
 app.innerHTML=`<div class="eh"><button class="ib" id="eqM" aria-label="Missions">☰</button><b id="eqTitre">Missions</b><button class="ib" id="eqD" aria-label="Dashboard">📊</button><button class="ib" id="eqX" aria-label="Fermer">✕</button></div>
 <div class="ec" id="eqC"></div><div id="eqVoile"></div><nav id="eqMenu"><h4>Équipe start-up</h4><div class="ml" id="eqML"></div></nav>`;
 document.body.append(app);
-const ECRAN={ouvert:false,vue:'dashboard',arg:null,filtre:'tous',onglet:'mail',
+const ECRAN={ouvert:false,vue:'dashboard',arg:null,filtre:'tous',onglet:'fiche',
   ouvrir(vue,arg){this.ouvert=true;app.classList.add('on');this.aller(vue||this.vue,arg)},
   fermer(){this.ouvert=false;app.classList.remove('on')},
-  aller(vue,arg){this.vue=vue;this.arg=arg===undefined?this.arg:arg;menu(false);this.rafraichir()},
+  aller(vue,arg){if(vue==='resultat'&&arg!==this.arg)this.onglet='fiche';this.vue=vue;this.arg=arg===undefined?this.arg:arg;menu(false);this.rafraichir()},
   rafraichir(leger){if(leger&&this.vue==='mission'){const j=$q('#eqJ');if(j){remplirJournal(j);majMenu();return}}majMenu();const c=$q('#eqC');const y=c.scrollTop;VUES[this.vue](c,this.arg);if(leger)c.scrollTop=y;$q('#eqD').classList.toggle('on',this.vue==='dashboard')}};
 window.ECRAN_EQUIPE=ECRAN;
 const menu=o=>{$q('#eqMenu').classList.toggle('on',o);$q('#eqVoile').classList.toggle('on',o)};
@@ -250,6 +253,7 @@ function majMenu(){const l=MISS().slice().reverse();
   $q('#eqML').innerHTML=`<div class="mi ${ECRAN.vue==='dashboard'?'on':''}" data-v="dashboard"><span style="font-size:20px;width:30px;text-align:center">📊</span><div class="tx"><b>Dashboard</b><span>Résultats de tous les agents</span></div></div>
   <div class="mi ${ECRAN.vue==='nouvelle'?'on':''}" data-v="nouvelle"><span style="font-size:20px;width:30px;text-align:center">＋</span><div class="tx"><b>Nouvelle mission</b><span>Plusieurs peuvent tourner en même temps</span></div></div>
   <div class="mi" data-v="strategie"><span style="font-size:20px;width:30px;text-align:center">⭐</span><div class="tx"><b>Stratégie prospection</b><span>Sites dépassés → maquette → mail</span></div></div>
+  <div class="mi ${ECRAN.vue==='prospects'?'on':''}" data-v="prospects"><span style="font-size:20px;width:30px;text-align:center">👥</span><div class="tx"><b>Prospects · ${T().prospects.length}</b><span>Fiches, audits, ancien et nouveau site</span></div></div>
   <div class="mi" data-v="tableau"><span style="font-size:20px;width:30px;text-align:center">📋</span><div class="tx"><b>Tableau de l'équipe</b><span>Prospects et messages</span></div></div>
   <h4 style="margin:16px 6px 6px">Missions · ${l.length}</h4>`+(l.map(m=>`<div class="mi ${ECRAN.vue==='mission'&&ECRAN.arg===m.id?'on':''}" data-m="${m.id}">${avatar(m.agent,30)}<div class="tx"><b>${esc(m.titre)}</b><span>${STATUTS[m.statut]} · ${depuis(m.cree)}</span></div><span class="pt ${m.statut}"></span></div>`).join('')||'<p class="aide" style="padding:0 8px">Aucune mission. Lance la stratégie de prospection ou écris la tienne.</p>');
   brancherAvatars($q('#eqML'));
@@ -301,6 +305,14 @@ const FILTRES=[['tous','Tous'],['a_valider','À valider'],['envoye','Envoyés'],
 const LIB={nouveau:'À vérifier',sans_site:'Sans site',a_auditer:'À auditer',audite:'Audité',besoin_analyse:'Besoins',solution:'Solution',demo:'Démo',proposition:'Proposition',maquette:'Maquette prête',a_valider:'À valider',pret_envoi:'Prêt à envoyer',envoye:'Envoyé',ouvert:'Lu',repondu:'A répondu',a_rappeler:'À rappeler',a_relancer:'À relancer',contacte:'Contacté',relance:'Relancé',rdv:'Rendez-vous',gagne:'Gagné',perdu:'Perdu'};
 const dernierEnvoi=p=>(p.envois||[]).slice(-1)[0];
 const ligneRes=p=>{const e=dernierEnvoi(p);return `<div class="rs" data-p="${p.id}"><div class="tx"><b>${esc(p.entreprise)}</b><small>${esc([p.ville,e&&e.date?'envoyé '+depuis(e.date):e?'préparé '+depuis(e.cree):'',p.vues?'👁 ouvert '+p.vues+' fois':''].filter(Boolean).join(' · '))}</small></div><span class="ch ${p.statut}">${esc(LIB[p.statut]||p.statut)}</span></div>`};
+/* appeler, écrire, ouvrir un site : directement depuis la liste ou la fiche */
+const urlSite=u=>/^https?:/i.test(u)?u:'https://'+u;
+function agir(act,v){
+  if(act==='tel'){const n=v.replace(/[^\d+]/g,'');if(NATIF&&NATIF.appeler)NATIF.appeler(n);else location.href='tel:'+n;return}
+  if(act==='mail'){if(NATIF&&NATIF.ouvrirLien)NATIF.ouvrirLien('mailto:'+v);else location.href='mailto:'+v;return}
+  if(act==='site'){ouvrirLien(urlSite(v));return}
+  if(act==='neuf'){const p=T().prospects.find(x=>x.id===+v);if(p&&p.maquette&&p.maquette.url)ouvrirLien(p.maquette.url);else{ECRAN.arg=+v;ECRAN.onglet='apres';ECRAN.aller('resultat',+v)}}}
+document.addEventListener('click',e=>{const a=e.target.closest('#eqApp [data-act]');if(!a)return;e.preventDefault();e.stopPropagation();agir(a.dataset.act,a.dataset.v)},true);
 const brancherRes=r=>$$q('[data-p]',r).forEach(x=>x.onclick=()=>ECRAN.aller('resultat',+x.dataset.p));
 function dessinerDash(c){
   const t=T(),P=t.prospects,E2=P.flatMap(p=>(p.envois||[]).map(e=>Object.assign({p},e)));
@@ -313,48 +325,93 @@ function dessinerDash(c){
   const L=P.filter(p=>ECRAN.filtre==='tous'?(p.envois||[]).length||p.maquette||['a_rappeler','a_relancer'].includes(p.statut):ECRAN.filtre==='a_valider'?(p.envois||[]).some(e=>e.statut==='a_valider'):ECRAN.filtre==='ouvert'?p.vues>0:ECRAN.filtre==='repondu'?(p.envois||[]).some(e=>e.repondu):ECRAN.filtre==='envoye'?(p.envois||[]).some(e=>e.statut==='envoye'):p.statut===ECRAN.filtre).sort((a,b)=>b.maj-a.maj);
   const H=150,bw=100/J.length;
   c.innerHTML=`<div class="bx" style="margin-top:0"><button class="btn" id="dbSuivi">🔄 Lectures et réponses</button><button class="btn" id="dbReg">⚙ Réglages d'envoi</button></div>
-  <div class="kp">${[['Prospects',k.pros,'tous'],['Maquettes',k.maq,'tous'],['Envoyés',k.env,'envoye'],['Lus',k.lus,'ouvert'],['Répondus',k.rep,'repondu'],['À rappeler',k.rap,'a_rappeler'],['À relancer',k.rel,'a_relancer'],['À valider',k.val,'a_valider']].map(([l,v,f])=>`<div data-f="${f}" title="Voir : ${l}"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+  <div class="kp">${[['Prospects',k.pros,'@prospects'],['Maquettes',k.maq,'tous'],['Envoyés',k.env,'envoye'],['Lus',k.lus,'ouvert'],['Répondus',k.rep,'repondu'],['À rappeler',k.rap,'a_rappeler'],['À relancer',k.rel,'a_relancer'],['À valider',k.val,'a_valider']].map(([l,v,f])=>`<div data-f="${f}" title="Voir : ${l}"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
   <div class="gr"><h3>Entonnoir de prospection</h3><p>De la recherche à la réponse</p>${funnel.map(([l,v])=>`<div class="hb" title="${l} : ${v}"><span>${l}</span><div class="tr"><i style="width:${v?Math.max(2,v/maxF*100):0}%"></i></div><span class="v">${v}</span></div>`).join('')}</div>
   <div class="gr"><h3>Mails envoyés et lus · 14 jours</h3><div class="lg"><span><i style="background:#338ced"></i>Envoyés</span><span><i style="background:#e76624"></i>Lus</span></div>
    <svg viewBox="0 0 100 ${H/3}" preserveAspectRatio="none" style="width:100%;height:${H}px;display:block">${parJ.map((x,i)=>{const h1=x.e/maxJ*(H/3-4),h2=x.l/maxJ*(H/3-4),x0=i*bw+bw*.14,w=bw*.34;return `<g><title>${new Date(x.j).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} — ${x.e} envoyé(s), ${x.l} lu(s)</title><rect x="${i*bw}" y="0" width="${bw}" height="${H/3}" fill="transparent"/>${x.e?`<rect x="${x0}" y="${H/3-h1}" width="${w}" height="${h1}" rx=".5" fill="#338ced"/>`:''}${x.l?`<rect x="${x0+w+bw*.04}" y="${H/3-h2}" width="${w}" height="${h2}" rx=".5" fill="#e76624"/>`:''}</g>`}).join('')}<line x1="0" x2="100" y1="${H/3-.1}" y2="${H/3-.1}" stroke="#ffffff30" stroke-width=".2"/></svg>
    <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--doux);margin-top:3px"><span>${new Date(J[0]).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</span><span>max ${maxJ} / jour</span><span>aujourd'hui</span></div></div>
   <div class="gr"><h3>Activité de chaque agent</h3><p>Actions réalisées · messages envoyés aux coéquipiers</p>${ags.map(({a,v})=>`<div class="hb" title="${esc(a.nom)} : ${v} actions, ${msgs[a.id]||0} messages"><span class="nm">${avatar(a.id,22)}${esc(a.nom)}</span><div class="tr"><i style="width:${v?Math.max(2,v/maxA*100):0}%"></i></div><span class="v">${v}</span></div>`).join('')}</div>
   <h3 style="margin:16px 0 4px">Résultats</h3><div class="fl">${FILTRES.map(([f,l])=>`<span class="choix ${ECRAN.filtre===f?'on':''}" data-fl="${f}">${l}</span>`).join('')}</div>
-  ${L.map(ligneRes).join('')||'<p class="aide">Rien ici pour l\'instant. Lance la stratégie de prospection depuis le menu ☰.</p>'}`;
+  ${L.map(carteP).join('')||'<p class="aide">Rien ici pour l\'instant. Lance la stratégie de prospection depuis le menu ☰.</p>'}<button class="btn" id="dbTous" style="width:100%;margin-top:6px">👥 Voir tous les prospects (${P.length})</button>`;
   brancherAvatars(c);brancherRes(c);
   $$q('[data-fl]',c).forEach(x=>x.onclick=()=>{ECRAN.filtre=x.dataset.fl;ECRAN.rafraichir()});
-  $$q('.kp [data-f]',c).forEach(x=>x.onclick=()=>{ECRAN.filtre=x.dataset.f;ECRAN.rafraichir();setTimeout(()=>{const f=$q('.fl',c);if(f)f.scrollIntoView({behavior:'smooth'})},50)});
-  $q('#dbReg',c).onclick=()=>ECRAN.aller('reglages');
+  $$q('.kp [data-f]',c).forEach(x=>x.onclick=()=>{if(x.dataset.f==='@prospects'){ECRAN.aller('prospects');return}ECRAN.filtre=x.dataset.f;ECRAN.rafraichir();setTimeout(()=>{const f=$q('.fl',c);if(f)f.scrollIntoView({behavior:'smooth'})},50)});
+  $q('#dbReg',c).onclick=()=>ECRAN.aller('reglages');$q('#dbTous',c).onclick=()=>ECRAN.aller('prospects');
   $q('#dbSuivi',c).onclick=async e=>{e.target.textContent='…';try{const r=await suivre();toast(`${r.lus} nouvelle(s) lecture(s), ${r.rep} réponse(s).`)}catch(er){toast(esc(er.message))}ECRAN.rafraichir()}}
 
-/* --- un résultat : le mail et la maquette tels que le client les a reçus --- */
+/* --- la liste complète des prospects --- */
+const FILTRES_P=[['tous','Tous'],['sans_site','Sans site'],['depasse','Site dépassé'],['maquette','Avec maquette'],['envoye','Mail envoyé'],['a_rappeler','À rappeler']];
+const verdictC=s=>s<50?'perdu':s<75?'a_relancer':'repondu';
+const hoteDe=u=>{try{return new URL(/^https?:/i.test(u)?u:'https://'+u).hostname.replace(/^www\./,'')}catch(e){return u}};
+function carteP(p){const e=dernierEnvoi(p);
+  return `<div class="rs" data-p="${p.id}" style="align-items:flex-start"><div class="tx"><b>${esc(p.entreprise)}</b>
+  <small>${esc([p.activite,p.ville].filter(Boolean).join(' · '))}</small>
+  <div class="ci">${p.tel?`<a class="ac" data-act="tel" data-v="${esc(p.tel)}">📞 ${esc(p.tel)}</a>`:''}${p.email?`<a class="ac" data-act="mail" data-v="${esc(p.email)}">✉ ${esc(p.email)}</a>`:''}${p.site?`<a class="ac" data-act="site" data-v="${esc(p.site)}">🌐 ancien site · ${esc(hoteDe(p.site))}</a>`:'<span>🌐 <i>sans site</i></span>'}${p.maquette?`<a class="ac neuf" data-act="neuf" data-v="${p.id}">✨ nouveau site</a>`:''}${e&&e.date?`<span>📨 ${depuis(e.date)}</span>`:''}${p.vues?`<span>👁 ${p.vues}</span>`:''}</div></div>
+  <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${p.audit?`<span class="ch ${verdictC(p.audit.score)}">${p.audit.score}/100</span>`:''}<span class="ch ${p.statut}">${esc(LIB[p.statut]||p.statut)}</span></div></div>`}
+function csv(L){const c=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const lignes=[['Entreprise','Activité','Ville','Adresse','Téléphone','E-mail','Ancien site','Score audit','Verdict','Problèmes','Nouveau site (maquette)','Statut','Dernier mail','Envoyé le','Ouvertures']].concat(L.map(p=>{const e=dernierEnvoi(p);return[p.entreprise,p.activite,p.ville,p.adresse,p.tel,p.email,p.site,p.audit&&p.audit.score,p.audit&&p.audit.verdict,p.audit&&p.audit.problemes.join(' | '),p.maquette&&p.maquette.url,LIB[p.statut]||p.statut,e&&e.sujet,e&&e.date&&new Date(e.date).toLocaleString('fr-FR'),p.vues||0]}));
+  return '﻿'+lignes.map(l=>l.map(c).join(';')).join('\r\n')}
+VUES.prospects=function(c){$q('#eqTitre').textContent='Prospects';const t=T(),f=ECRAN.filtreP||'tous',q=norm(ECRAN.cherche||'');
+  let L=t.prospects.filter(p=>f==='tous'||(f==='sans_site'?!p.site:f==='depasse'?p.audit&&p.audit.score<50:f==='maquette'?p.maquette:f==='envoye'?(p.envois||[]).some(e=>e.statut==='envoye'):p.statut===f));
+  if(q)L=L.filter(p=>norm([p.entreprise,p.ville,p.activite,p.email,p.tel,p.site].join(' ')).includes(q));L.sort((a,b)=>b.maj-a.maj);
+  c.innerHTML=`<input type="text" id="pqQ" placeholder="🔎 Chercher un nom, une ville, un e-mail…" value="${esc(ECRAN.cherche||'')}">
+  <div class="fl">${FILTRES_P.map(([k,l])=>`<span class="choix ${f===k?'on':''}" data-fp="${k}">${l}</span>`).join('')}</div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin:0 2px 8px"><span class="aide" style="margin:0">${L.length} prospect(s) sur ${t.prospects.length}</span>${L.length?'<button class="btn mini" id="pqCsv">⬇ Exporter (Excel)</button>':''}</div>
+  ${L.map(carteP).join('')||'<p class="aide">Aucun prospect ici. Lance la stratégie de prospection depuis le menu ☰.</p>'}`;
+  brancherRes(c);$$q('[data-fp]',c).forEach(x=>x.onclick=()=>{ECRAN.filtreP=x.dataset.fp;ECRAN.rafraichir()});
+  const qi=$q('#pqQ',c);qi.oninput=()=>{ECRAN.cherche=qi.value;clearTimeout(qi._t);qi._t=setTimeout(()=>{ECRAN.rafraichir();const n=$q('#pqQ');n.focus();n.setSelectionRange(n.value.length,n.value.length)},350)};
+  const cv=$q('#pqCsv',c);if(cv)cv.onclick=async()=>{const b=new Blob([csv(L)],{type:'text/csv;charset=utf-8'}),nom='prospects-clipia-'+jour(Date.now())+'.csv';
+    if(typeof enregistrerFichier==='function'){try{await enregistrerFichier(b,nom);return}catch(e){}}const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nom;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}};
+
+/* --- la fiche d'un prospect : infos, audit, ancien site, nouveau site, mail, historique --- */
+const ONGLETS=[['fiche','📇 Fiche'],['audit','🔍 Audit'],['avant','🌐 Ancien site'],['apres','✨ Nouveau site'],['mail','✉ Mail'],['notes','📝 Historique']];
+function iframeSite(url,sandbox){const f=document.createElement('iframe');f.className='vu';f.setAttribute('sandbox',sandbox);f.setAttribute('referrerpolicy','no-referrer');f.src=url;return f}
 async function dessinerRes(c,p){
-  const e=dernierEnvoi(p);
-  c.innerHTML=`<div class="rs" style="cursor:default"><div class="tx"><b>${esc(p.entreprise)}</b><small>${esc([p.ville,p.email,p.tel].filter(Boolean).join(' · '))}</small></div><span class="ch ${p.statut}">${esc(LIB[p.statut]||p.statut)}</span></div>
-  ${e?`<p class="aide" style="margin:4px 2px">✉ « ${esc(e.sujet)} » — par ${esc(e.par)} · ${e.date?'envoyé '+depuis(e.date):e.statut==='a_valider'?'<b>en attente de ta validation</b>':esc(e.statut)}${p.vues?' · 👁 ouvert '+p.vues+' fois (dernière : '+depuis(new Date(p.vuLe).getTime())+')':e.date?' · pas encore ouvert':''}${p.clics?' · '+p.clics+' clic(s)':''}${e.repondu?' · 💬 a répondu':''}</p>`:''}
-  ${e&&e.statut==='a_valider'?`<div class="bx"><button class="btn p" id="rvOk">✅ Valider et envoyer</button><button class="btn" id="rvMod">✏ Modifier</button><button class="btn" id="rvNon">Refuser</button></div>`:''}
-  ${e&&e.erreur?`<p class="aide" style="color:var(--alerte)">${esc(e.erreur)}</p>`:''}
-  <div class="ong"><span class="choix ${ECRAN.onglet==='mail'?'on':''}" data-o="mail">✉ Le mail reçu</span><span class="choix ${ECRAN.onglet==='maquette'?'on':''}" data-o="maquette">🖼 La maquette</span><span class="choix ${ECRAN.onglet==='notes'?'on':''}" data-o="notes">📝 Historique</span></div>
+  const e=dernierEnvoi(p),o=ECRAN.onglet||'fiche';
+  c.innerHTML=`<div class="rs" style="cursor:default"><div class="tx"><b style="font-size:17px">${esc(p.entreprise)}</b><small>${esc([p.activite,p.ville].filter(Boolean).join(' · '))}</small></div><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${p.audit?`<span class="ch ${verdictC(p.audit.score)}">${p.audit.score}/100</span>`:''}<span class="ch ${p.statut}">${esc(LIB[p.statut]||p.statut)}</span></div></div>
+  ${e&&e.statut==='a_valider'?`<div class="gr" style="border-color:#ffcf5a"><h3>✉ Mail en attente de ta validation</h3><p>« ${esc(e.sujet)} » préparé par ${esc(e.par)} pour ${esc(e.a)}</p><div class="bx" style="margin:0"><button class="btn p" id="rvOk">✅ Valider et envoyer</button><button class="btn" id="rvMod">✏ Modifier</button><button class="btn" id="rvNon">Refuser</button></div>${e.erreur?`<p style="color:var(--alerte);margin-top:8px">${esc(e.erreur)}</p>`:''}</div>`:''}
+  <div class="fl ong">${ONGLETS.map(([k,l])=>`<span class="choix ${o===k?'on':''}" data-o="${k}">${l}</span>`).join('')}</div>
   <div id="rvVue"></div>
   <div class="bx"><button class="btn mini" data-s="a_rappeler">📞 À rappeler</button><button class="btn mini" data-s="a_relancer">🔁 À relancer</button><button class="btn mini" data-s="rdv">📅 Rendez-vous</button><button class="btn mini" data-s="gagne">🏆 Gagné</button><button class="btn mini" data-s="perdu">Perdu</button></div>
   <div class="gr"><h3>Nouvelle consigne pour ce prospect</h3><p>L'agent redirige le travail et fait rédiger un nouveau message avec les autres agents.</p><select id="rvA">${SEL_AGENTS('pilou')}</select><textarea id="rvC" rows="3" style="margin-top:8px" placeholder="Ex. : il a ouvert la maquette 3 fois, propose-lui un appel de 15 min et ajoute une page réservations."></textarea><button class="btn p" id="rvGo" style="width:100%;margin-top:8px">Envoyer la consigne</button></div>`;
-  const vue=$q('#rvVue',c);
-  if(ECRAN.onglet==='mail'){if(e){const f=document.createElement('iframe');f.className='vu';f.setAttribute('sandbox','allow-popups allow-popups-to-escape-sandbox');f.srcdoc=e.html;vue.append(f);const ent=document.createElement('p');ent.className='aide';ent.innerHTML=`À : <b>${esc(e.a)}</b> · Objet : <b>${esc(e.sujet)}</b>`;vue.prepend(ent)}else vue.innerHTML='<p class="aide">Aucun mail préparé pour l\'instant.</p>'}
-  else if(ECRAN.onglet==='maquette'){const h=await texteMaquette(p);if(!h){vue.innerHTML='<p class="aide">Pas encore de maquette.</p>'}else{const f=document.createElement('iframe');f.className='vu';f.setAttribute('sandbox','allow-scripts allow-popups allow-forms');f.srcdoc=h.replace(/href=(["'])\/m\/[a-z0-9]+\/aller\?u=([^"']+)\1/g,(m,q,u)=>`href=${q}${decodeURIComponent(u)}${q} target="_blank"`);vue.append(f);
+  const vue=$q('#rvVue',c),lien=(u,t)=>`<a href="#" data-ln="${esc(u)}" style="color:var(--cyan);word-break:break-all">${esc(t||u)}</a>`;
+  if(o==='fiche'){const champ=(i,l,v)=>`<div class="fi"><span>${i}</span><div><small>${l}</small>${v||'<i class="doux">non renseigné</i>'}</div></div>`;
+    vue.innerHTML=`<div class="gr">${champ('🏢','Entreprise',esc(p.entreprise))}${champ('🧰','Activité',esc(p.activite||''))}${champ('📍','Adresse',esc([p.adresse,p.ville].filter(Boolean).join(', ')))}
+    ${champ('📞','Téléphone',p.tel?`<a class="ac gros" data-act="tel" data-v="${esc(p.tel)}">${esc(p.tel)} · Appeler</a>`:'')}${champ('✉','E-mail',p.email?`<a class="ac gros" data-act="mail" data-v="${esc(p.email)}">${esc(p.email)} · Écrire</a>`:'')}
+    ${champ('🌐','Ancien site',p.site?`<a class="ac gros" data-act="site" data-v="${esc(p.site)}">${esc(hoteDe(p.site))} · Ouvrir</a>`:'<i class="doux">aucun site : opportunité directe</i>')}${champ('✨','Nouveau site (maquette)',p.maquette?`<a class="ac gros neuf" data-act="neuf" data-v="${p.id}">${p.maquette.url?'Ouvrir le nouveau site':'Voir le nouveau site'}</a>`+` · par ${esc(p.maquette.par||'Turbo')}, ${depuis(p.maquette.quand)}`:'')}
+    ${champ('🔍','Audit',p.audit?`<b>${p.audit.score}/100</b> — ${esc(p.audit.verdict)} · ${p.audit.problemes.length} problème(s)`:'')}
+    ${champ('📨','Mail',e?`« ${esc(e.sujet)} » · ${e.date?'envoyé '+depuis(e.date):esc(e.statut==='a_valider'?'à valider':e.statut)}${p.vues?' · 👁 ouvert '+p.vues+' fois':e&&e.date?' · pas encore ouvert':''}${p.clics?' · '+p.clics+' clic(s)':''}${e.repondu?' · 💬 a répondu':''}`:'')}
+    ${champ('🗓','Trouvé',p.cree?new Date(p.cree).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}):'')}</div>`}
+  else if(o==='audit'){const a=p.audit;
+    if(!a)vue.innerHTML=`<div class="gr"><p>${p.site?'Le site n\'a pas encore été audité.':'Pas de site à auditer : l\'entreprise n\'a pas de site connu.'}</p>${p.site?'<button class="btn p" id="rvAud" style="width:100%">🔍 Auditer maintenant</button>':''}</div>`;
+    else{const coul=a.score<50?'#ff6b7a':a.score<75?'#e76624':'#43e6a8';
+      vue.innerHTML=`<div class="gr" style="display:flex;gap:14px;align-items:center"><div style="width:84px;height:84px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(${coul} ${a.score*3.6}deg,#ffffff14 0)"><div style="width:68px;height:68px;border-radius:50%;background:var(--carte);display:grid;place-items:center;font-weight:800;font-size:22px">${a.score}</div></div>
+      <div><b style="font-size:16px">${esc(a.verdict[0].toUpperCase()+a.verdict.slice(1))}</b><p style="margin:4px 0 0">${lien(a.url,hoteDe(a.url))}<br>Audité par ${esc(a.par)} · ${depuis(a.date)}<br>Réponse ${a.code} en ${a.ms} ms · ${a.ko} Ko · ${a.https?'🔒 https':'⚠ non sécurisé'}${a.copyright?' · © '+a.copyright:''}</p></div></div>
+      ${a.titre?`<div class="gr"><h3>Ce que Google affiche</h3><p style="color:#8ab4ff;font-size:15px;margin:6px 0 2px">${esc(a.titre)}</p><p>${esc(a.description||'(aucune description)')}</p></div>`:''}
+      <div class="gr"><h3>❌ Problèmes · ${a.problemes.length}</h3>${a.problemes.map(x=>`<div class="jr" style="border-color:#ff6b7a">${esc(x)}</div>`).join('')||'<p>Aucun problème majeur.</p>'}</div>
+      <div class="gr"><h3>✅ Points positifs · ${a.positifs.length}</h3>${a.positifs.map(x=>`<div class="jr" style="border-color:#43e6a8">${esc(x)}</div>`).join('')||'<p>—</p>'}</div>
+      <div class="gr"><h3>💡 Observations et opportunités</h3>${a.observations.map(x=>`<div class="jr">${esc(x)}</div>`).join('')||'<p>—</p>'}</div>
+      <button class="btn" id="rvAud" style="width:100%">↻ Refaire l'audit</button>`}}
+  else if(o==='avant'){if(!p.site)vue.innerHTML='<div class="gr"><p>Cette entreprise n\'a pas de site connu : la maquette sera son premier vrai outil.</p></div>';
+    else{const u=/^https?:/i.test(p.site)?p.site:'https://'+p.site;vue.innerHTML=`<p class="aide">${lien(u)} — si l'aperçu reste blanc, le site interdit l'affichage intégré : ouvre-le.</p>`;vue.append(iframeSite(u,'allow-scripts allow-forms'));const b=document.createElement('div');b.className='bx';b.innerHTML='<button class="btn mini" id="rvAv">↗ Ouvrir l\'ancien site</button>';vue.append(b);$q('#rvAv',vue).onclick=()=>ouvrirLien(u)}}
+  else if(o==='apres'){const h=await texteMaquette(p);if(!h){vue.innerHTML='<div class="gr"><p>Pas encore de nouveau site. Donne la consigne à Pilou ci-dessous pour le faire préparer.</p></div>'}else{const f=document.createElement('iframe');f.className='vu';f.setAttribute('sandbox','allow-scripts allow-popups allow-forms');f.srcdoc=h.replace(/href=(["'])\/m\/[a-z0-9]+\/aller\?u=([^"']+)\1/g,(m,q,u)=>`href=${q}${decodeURIComponent(u)}${q} target="_blank"`);vue.append(f);
       const b=document.createElement('div');b.className='bx';b.innerHTML=`${p.maquette.url?`<button class="btn mini" id="rvLien">↗ Ouvrir comme le client</button>`:''}<button class="btn mini" id="rvPlein">⛶ Plein écran</button>`;vue.append(b);
       const lk=$q('#rvLien',vue);if(lk)lk.onclick=()=>ouvrirLien(p.maquette.url);$q('#rvPlein',vue).onclick=()=>{f.requestFullscreen&&f.requestFullscreen()}}}
+  else if(o==='mail'){if(e){const ent=document.createElement('p');ent.className='aide';ent.innerHTML=`À : <b>${esc(e.a)}</b> · Objet : <b>${esc(e.sujet)}</b> · ${e.date?'envoyé '+depuis(e.date):'pas encore envoyé'}`;vue.append(ent);const f=document.createElement('iframe');f.className='vu';f.setAttribute('sandbox','allow-popups allow-popups-to-escape-sandbox');f.srcdoc=e.html;vue.append(f);if(e.reponse){const r=document.createElement('div');r.className='gr';r.innerHTML=`<h3>💬 Sa réponse</h3><p style="color:var(--texte)">${esc(e.reponse)}</p>`;vue.append(r)}}else vue.innerHTML='<div class="gr"><p>Aucun mail préparé pour l\'instant.</p></div>'}
   else vue.innerHTML=p.notes.slice().reverse().map(n=>`<div class="jr"><b>${esc(n.de)}</b> · ${esc(n.quand)}<br>${esc(n.texte)}</div>`).join('')||'<p class="aide">Aucune note.</p>';
+  $$q('[data-ln]',c).forEach(x=>x.onclick=ev=>{ev.preventDefault();ouvrirLien(/^https?:/i.test(x.dataset.ln)?x.dataset.ln:'https://'+x.dataset.ln)});
+  const au=$q('#rvAud',c);if(au)au.onclick=async()=>{au.textContent='Audit en cours…';au.disabled=true;try{await OUTILS_SYS.auditer_site({at:{entreprise:p.entreprise},corps:p.site},{agent:E.agents.find(a=>a.id==='hulotte'),etape:()=>{}})}catch(er){toast(esc(er.message))}ECRAN.rafraichir()};
   $$q('[data-o]',c).forEach(x=>x.onclick=()=>{ECRAN.onglet=x.dataset.o;ECRAN.rafraichir()});
   $$q('[data-s]',c).forEach(x=>x.onclick=()=>{const t=T(),q=t.prospects.find(y=>y.id===p.id);q.statut=x.dataset.s;q.maj=Date.now();q.notes.push({de:'Toi',quand:auj(),texte:'Statut : '+(LIB[q.statut]||q.statut)});sauverT(t);toast('Statut : '+(LIB[q.statut]||q.statut));ECRAN.rafraichir()});
   $q('#rvGo',c).onclick=()=>{const cs=$q('#rvC',c).value.trim();if(!cs)return;const m=lancerMission({titre:p.entreprise+' : '+cs.slice(0,36),consigne:cs,agent:$q('#rvA',c).value,prospect:p.id});toast('Consigne envoyée à '+esc(nomAg(m.agent)));ECRAN.aller('mission',m.id)};
   const ok=$q('#rvOk',c);if(ok)ok.onclick=async()=>{ok.textContent='Envoi…';const t=T(),q=t.prospects.find(y=>y.id===p.id),x=dernierEnvoi(q);try{await expedier(q,x);q.statut='envoye';q.notes.push({de:'Toi',quand:auj(),texte:'Mail validé et envoyé à '+x.a});delete x.erreur;toast('Mail envoyé ✉')}catch(er){x.erreur=er.message;toast(esc(er.message))}q.maj=Date.now();sauverT(t);ECRAN.rafraichir()};
   const no=$q('#rvNon',c);if(no)no.onclick=()=>{const t=T(),q=t.prospects.find(y=>y.id===p.id),x=dernierEnvoi(q);x.statut='refuse';q.statut=q.maquette?'maquette':'audite';q.notes.push({de:'Toi',quand:auj(),texte:'Mail refusé.'});sauverT(t);ECRAN.rafraichir()};
-  const md=$q('#rvMod',c);if(md)md.onclick=()=>{vue.innerHTML=`<label>Objet</label><input type="text" id="mdS" value="${esc(e.sujet)}"><label style="margin-top:8px;display:block">Message</label><textarea id="mdT" rows="10">${esc(e.texte)}</textarea><button class="btn p" id="mdOk" style="width:100%;margin-top:8px">Enregistrer</button>`;
-    $q('#mdOk',vue).onclick=()=>{const t=T(),q=t.prospects.find(y=>y.id===p.id),x=dernierEnvoi(q);x.sujet=$q('#mdS',vue).value.trim()||x.sujet;x.texte=$q('#mdT',vue).value.trim()||x.texte;x.html=mailHtml({p:q,texte:x.texte,url:x.url,signature:REG().signature});sauverT(t);ECRAN.onglet='mail';ECRAN.rafraichir()}}}
+  const md=$q('#rvMod',c);if(md)md.onclick=()=>{ECRAN.onglet='mail';vue.innerHTML=`<label>Objet</label><input type="text" id="mdS" value="${esc(e.sujet)}"><label style="margin-top:8px;display:block">Message</label><textarea id="mdT" rows="10">${esc(e.texte)}</textarea><button class="btn p" id="mdOk" style="width:100%;margin-top:8px">Enregistrer</button>`;vue.scrollIntoView({behavior:'smooth'});
+    $q('#mdOk',vue).onclick=()=>{const t=T(),q=t.prospects.find(y=>y.id===p.id),x=dernierEnvoi(q);x.sujet=$q('#mdS',vue).value.trim()||x.sujet;x.texte=$q('#mdT',vue).value.trim()||x.texte;x.html=mailHtml({p:q,texte:x.texte,url:x.url,signature:REG().signature});sauverT(t);ECRAN.rafraichir()}}}
 
 /* ═══ POINTS D'ENTRÉE ═══════════════════════════════════════════════════════ */
-window.EQUIPE=Object.assign(window.EQUIPE||{},{missions:()=>ECRAN.ouvrir('nouvelle'),dashboard:()=>ECRAN.ouvrir('dashboard'),lancerMission,suivre});
-if(window.OUTILS_PLUS){OUTILS_PLUS.push({id:'missions',ico:'🚀',nom:'Missions de l\'équipe',ouvrir:()=>{ECRAN.ouvrir('nouvelle');menu(true)}},{id:'dashboard',ico:'📊',nom:'Dashboard des agents',ouvrir:()=>ECRAN.ouvrir('dashboard')})}
+window.EQUIPE=Object.assign(window.EQUIPE||{},{prospects:()=>ECRAN.ouvrir('prospects'),missions:()=>ECRAN.ouvrir('nouvelle'),dashboard:()=>ECRAN.ouvrir('dashboard'),lancerMission,suivre});
+if(window.OUTILS_PLUS){OUTILS_PLUS.push({id:'prospects',ico:'👥',nom:'Prospects (fiches et audits)',ouvrir:()=>ECRAN.ouvrir('prospects')},{id:'missions',ico:'🚀',nom:'Missions de l\'équipe',ouvrir:()=>{ECRAN.ouvrir('nouvelle');menu(true)}},{id:'dashboard',ico:'📊',nom:'Dashboard des agents',ouvrir:()=>ECRAN.ouvrir('dashboard')})}
 /* bouton Dashboard dans l'en-tête de Parler */
 {const h=document.getElementById('bHist');if(h&&!document.getElementById('bDash')){const b=document.createElement('button');b.className='rond';b.id='bDash';b.setAttribute('aria-label','Dashboard');b.textContent='📊';b.onclick=()=>ECRAN.ouvrir('dashboard');h.before(b)}}
 /* onglet Agents : Missions et Dashboard à côté du tableau */

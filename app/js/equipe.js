@@ -49,7 +49,7 @@ const IDS=EQUIPE.map(a=>a.id);
 Object.assign(LIBELLE_OUTIL,{prospecter:'Trouver des entreprises',auditer_site:'Audit de site',recherche_web:'Recherche web',tableau:'Tableau d\'équipe'});
 Object.assign(DOC_OUTILS,{
   prospecter:'<outil nom="prospecter" ville="Reims" activite="agence immobilière" max="20"></outil> — liste les entreprises d\'un métier dans une ville (OpenStreetMap) avec adresse, téléphone et site s\'il est connu, et les ajoute au tableau.',
-  auditer_site:'<outil nom="auditer_site">https://site-a-auditer.fr</outil> — audit complet d\'un site : sécurité (https), mobile, vitesse, poids, référencement, technologies dépassées, mentions légales, contact. Renvoie un score sur 100 et les problèmes.',
+  auditer_site:'<outil nom="auditer_site" entreprise="Nom du tableau">https://site-a-auditer.fr</outil> — audit complet d\'un site : sécurité (https), mobile, vitesse, poids, référencement, technologies dépassées, mentions légales, contact. Renvoie un score sur 100 et les problèmes.',
   recherche_web:'<outil nom="recherche_web">nom de l\'entreprise + ville</outil> — recherche sur le web (titres, liens, extraits).',
   tableau:'<outil nom="tableau" action="lister|ajouter|maj|message|messages" entreprise="Nom" ville="…" site="…" tel="…" statut="nouveau|sans_site|a_auditer|audite|besoin_analyse|solution|demo|proposition|pret_envoi|contacte|relance|rdv|gagne|perdu" pour="Nom du coéquipier">note ou message</outil> — tableau partagé de l\'équipe : lister les prospects (statut en filtre), ajouter, mettre à jour (maj : statut + note), envoyer un message à un coéquipier, lire tes messages.'
 });
@@ -60,9 +60,9 @@ const auj=()=>new Date().toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',h
 const qui=ctx=>(ctx&&ctx.agent&&ctx.agent.nom)||'Clipia';
 function trouverP(t,at,corps){const id=parseInt(at.id,10);if(id)return t.prospects.find(p=>p.id===id);const n=norm(at.entreprise||'');return n?t.prospects.find(p=>norm(p.entreprise)===n&&(!at.ville||norm(p.ville)===norm(at.ville)))||t.prospects.find(p=>norm(p.entreprise)===n):null}
 function ajouterP(t,p,de){const ex=t.prospects.find(x=>norm(x.entreprise)===norm(p.entreprise)&&norm(x.ville||'')===norm(p.ville||''));if(ex)return ex;
-  const n={id:++t.n,entreprise:p.entreprise,ville:p.ville||'',adresse:p.adresse||'',tel:p.tel||'',email:p.email||'',site:p.site||'',statut:p.statut||'nouveau',notes:[],maj:Date.now()};
+  const n={id:++t.n,entreprise:p.entreprise,activite:p.activite||'',cree:Date.now(),ville:p.ville||'',adresse:p.adresse||'',tel:p.tel||'',email:p.email||'',site:p.site||'',statut:p.statut||'nouveau',notes:[],maj:Date.now()};
   if(p.note)n.notes.push({de,quand:auj(),texte:p.note});t.prospects.push(n);return n}
-const ligneP=p=>`#${p.id} ${p.entreprise}${p.ville?' ('+p.ville+')':''} — ${p.statut}${p.site?' — '+p.site:' — sans site connu'}${p.tel?' — '+p.tel:''}${p.notes.length?' — dernière note : '+p.notes[p.notes.length-1].texte.slice(0,160):''}`;
+const ligneP=p=>`#${p.id} ${p.entreprise}${p.ville?' ('+p.ville+')':''} — ${p.statut}${p.site?' — '+p.site:' — sans site connu'}${p.tel?' — '+p.tel:''}${p.email?' — '+p.email:''}${p.audit?' — audit '+p.audit.score+'/100':''}${p.notes.length?' — dernière note : '+p.notes[p.notes.length-1].texte.slice(0,160):''}`;
 
 OUTILS_SYS.tableau=async(a,ctx)=>{
   const at=a.at||{},act=norm(at.action||'lister'),t=T(),de=qui(ctx);
@@ -100,7 +100,7 @@ OUTILS_SYS.prospecter=async(a,ctx)=>{
   const L=el.map(x=>{const t=x.tags||{};return{entreprise:t.name,adresse:[t['addr:housenumber'],t['addr:street'],t['addr:postcode'],t['addr:city']].filter(Boolean).join(' '),tel:t.phone||t['contact:phone']||'',email:t.email||t['contact:email']||'',site:t.website||t['contact:website']||t.url||''}}).filter(x=>x.entreprise);
   const vus=new Set(),U=L.filter(x=>{const k=norm(x.entreprise);if(vus.has(k))return false;vus.add(k);return true});
   U.sort((x,y)=>(x.site?1:0)-(y.site?1:0));const choix=U.slice(0,max),t=T();
-  choix.forEach(p=>ajouterP(t,Object.assign({ville,statut:p.site?'a_auditer':'nouveau',note:p.site?'Site trouvé sur OpenStreetMap, à auditer.':'Aucun site connu sur OpenStreetMap : à vérifier par recherche web.'},p),qui(ctx)));sauverT(t);majVue();
+  choix.forEach(p=>ajouterP(t,Object.assign({ville,activite:act,statut:p.site?'a_auditer':'nouveau',note:p.site?'Site trouvé sur OpenStreetMap, à auditer.':'Aucun site connu sur OpenStreetMap : à vérifier par recherche web.'},p),qui(ctx)));sauverT(t);majVue();
   const ss=choix.filter(p=>!p.site).length;
   return `${U.length} entreprises trouvées (OpenStreetMap), ${choix.length} ajoutées au tableau : ${ss} sans site connu (à vérifier), ${choix.length-ss} avec un site à auditer.\n`+choix.map(p=>`- ${p.entreprise}${p.adresse?' — '+p.adresse:''}${p.tel?' — '+p.tel:''} — ${p.site||'sans site connu'}`).join('\n')};
 
@@ -153,8 +153,11 @@ OUTILS_SYS.auditer_site=async(a,ctx)=>{
   if(/r[ée]server|prendre rendez|booking|calendly|planity|doctolib/i.test(txt))plus.push('Prise de rendez-vous ou réservation en ligne présente.');else plus.push('Pas de réservation ni de prise de rendez-vous en ligne : opportunité.');
   if(/espace client|mon compte|connexion|login/i.test(txt))plus.push('Espace client présent.');else plus.push('Pas d\'espace client : opportunité d\'outil de gestion.');
   score=Math.max(0,Math.min(100,score));
-  const t=T(),p=t.prospects.find(x=>x.site&&norm(x.site).replace(/\/$/,'')===norm(u).replace(/\/$/,''));
-  if(p){p.notes.push({de:qui(ctx),quand:auj(),texte:'Audit : '+score+'/100. '+pb.slice(0,3).join(' ')});p.maj=Date.now();sauverT(t);majVue()}
+  const hote=x=>{try{return new URL(/^https?:/i.test(x)?x:'https://'+x).hostname.replace(/^www\./,'')}catch(e){return norm(x)}};
+  const t=T(),p=(a.at&&a.at.entreprise&&t.prospects.find(x=>norm(x.entreprise)===norm(a.at.entreprise)))||t.prospects.find(x=>x.site&&hote(x.site)===hote(u));
+  if(p){if(!p.site)p.site=u;p.audit={url:u,score,verdict:score<50?'site dépassé':score<75?'à moderniser':'correct',date:Date.now(),par:qui(ctx),code:r.status,ms,ko,https,titre:titre.trim().slice(0,120),description:desc.slice(0,200),problemes:pb,positifs:ok,observations:plus,copyright:an||null};
+    if(['nouveau','a_auditer','sans_site'].includes(p.statut))p.statut='audite';
+    p.notes.push({de:qui(ctx),quand:auj(),texte:'Audit : '+score+'/100. '+pb.slice(0,3).join(' ')});p.maj=Date.now();sauverT(t);majVue()}
   return `AUDIT de ${u} — score ${score}/100 (${score<50?'site dépassé':score<75?'à moderniser':'correct'})\nRéponse : ${r.status} en ${ms} ms, ${ko} Ko.\nPROBLÈMES :\n${pb.map(x=>'- '+x).join('\n')||'- aucun problème majeur'}\nPOINTS POSITIFS :\n${ok.map(x=>'- '+x).join('\n')}\nOBSERVATIONS :\n${plus.map(x=>'- '+x).join('\n')}\nTitre : ${titre.trim().slice(0,90)||'(aucun)'}`};
 
 /* ═══ CONTEXTE D'ÉQUIPE DANS LA CONSIGNE ═════════════════════════════════════ */
@@ -182,12 +185,13 @@ function remplir(r){const t=T(),agents=E.agents.filter(a=>a.equipe==='startup');
   r.innerHTML=`<h2>📋 Tableau de l'équipe</h2><div id="eqVue"></div>
   <div class="rang" style="gap:6px;flex-wrap:wrap;margin:8px 0 12px">${agents.map(a=>`<span class="choix" data-ag="${esc(a.id)}" title="${esc(a.role)}"><canvas data-av="${esc(a.id)}" style="width:26px;height:26px;vertical-align:middle;margin:-4px 4px -4px -4px"></canvas>${esc(a.nom)}</span>`).join('')}</div>
   <p class="aide" style="margin-top:0">Touche un agent pour lui parler. Donne une mission à Léo pour lancer toute l'équipe.</p>
-  ${t.prospects.length?ETAPES.map(([k,l])=>{const L=t.prospects.filter(p=>p.statut===k);return L.length?`<h3 style="margin:14px 0 6px">${esc(l)} · ${L.length}</h3>`+L.slice(-30).map(p=>`<div class="carte-m" style="cursor:default"><div><b>${esc(p.entreprise)}</b><span>${esc([p.ville,p.tel].filter(Boolean).join(' · '))}${p.site?` · <a href="#" style="color:var(--cyan)" data-lien="${esc(p.site)}">site</a>`:' · sans site connu'}${p.notes.length?'<br><i>'+esc(p.notes[p.notes.length-1].de+' : '+p.notes[p.notes.length-1].texte.slice(0,180))+'</i>':''}</span></div></div>`).join(''):''}).join(''):'<p class="doux">Aucun prospect pour l\'instant. Dis par exemple à Léo : « Trouve-moi 20 agences immobilières sans site à Reims ».</p>'}
+  ${t.prospects.length?ETAPES.map(([k,l])=>{const L=t.prospects.filter(p=>p.statut===k);return L.length?`<h3 style="margin:14px 0 6px">${esc(l)} · ${L.length}</h3>`+L.slice(-30).map(p=>`<div class="carte-m" data-fiche="${p.id}" style="cursor:pointer"><div><b>${esc(p.entreprise)}</b><span>${esc([p.ville,p.tel].filter(Boolean).join(' · '))}${p.site?` · <a href="#" style="color:var(--cyan)" data-lien="${esc(p.site)}">site</a>`:' · sans site connu'}${p.notes.length?'<br><i>'+esc(p.notes[p.notes.length-1].de+' : '+p.notes[p.notes.length-1].texte.slice(0,180))+'</i>':''}</span></div></div>`).join(''):''}).join(''):'<p class="doux">Aucun prospect pour l\'instant. Dis par exemple à Léo : « Trouve-moi 20 agences immobilières sans site à Reims ».</p>'}
   <h3 style="margin:16px 0 6px">💬 Messages entre agents</h3>${t.messages.slice(-25).reverse().map(m=>`<p class="aide" style="margin:4px 0"><b>${esc(m.de)} → ${esc(m.pour)}</b> · ${esc(m.quand)}<br>${esc(m.texte.slice(0,300))}</p>`).join('')||'<p class="aide">Aucun message.</p>'}
   ${t.prospects.length?'<button class="btn" id="eqVider" style="margin-top:12px">Vider le tableau</button>':''}`;
   if(window.Avatars)r.querySelectorAll('canvas[data-av]').forEach(c=>{c.width=c.height=52;Avatars.attacher(c,c.dataset.av)});
   r.querySelectorAll('[data-ag]').forEach(c=>c.onclick=()=>{E.agentActif=c.dataset.ag;sauver();vueOuverte=false;fermerTout();majMoteur();if(typeof majAgents==='function')majAgents();changerVue('parler')});
   r.querySelectorAll('[data-lien]').forEach(l=>l.onclick=e=>{e.preventDefault();ouvrirLien(l.dataset.lien)});
+  r.querySelectorAll('[data-fiche]').forEach(c=>c.onclick=e=>{if(e.target.closest('[data-lien]'))return;if(window.ECRAN_EQUIPE){vueOuverte=false;fermerTout();ECRAN_EQUIPE.ouvrir('resultat',+c.dataset.fiche)}});
   const v=r.querySelector('#eqVider');if(v)v.onclick=()=>{if(v.dataset.ok){sauverT({n:0,prospects:[],messages:[]});remplir(r)}else{v.dataset.ok=1;v.textContent='Toucher encore pour confirmer'}}}
 function ouvrirTableau(){vueOuverte=true;libre('',r=>remplir(r))}
 window.EQUIPE={ouvrirTableau,majVue};
