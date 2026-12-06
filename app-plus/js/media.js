@@ -22,7 +22,7 @@ async function genererImage(prompt,{format='carre',info}={}){
       return verif(r,'Images gratuites (sans clé)')}
   });
   for(const f of essais){try{return await f()}catch(e){fautes.push(e.message)}}
-  throw new Error('Impossible de créer l\'image. '+fautes[fautes.length-1]+(aCle('pollinations')||aCle('hf')?'':' → Ajoute une clé Pollinations ou Hugging Face (gratuites) dans Réglages pour des images fiables.'));
+  throw new Error('Impossible de créer l\'image. '+fautes[fautes.length-1]+(aCle('pollinations')||aCle('hf')?'':' → Choisis un service d\'images dans Réglages (Pollinations est gratuit et fiable).'));
 }
 
 /* ═══ MUSIQUE : compositeur intégré ═════════════════════════════════════════

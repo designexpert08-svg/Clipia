@@ -299,8 +299,8 @@ function majReglages(){
   <h3>Cerveau (texte, code, agents)</h3>
   ${['groq','gemini','zai','pollinations','openrouter','pc','libre'].map(id=>`<div class="carte-m ${E.moteur===id?'on':''}" data-m="${id}"><span class="r"></span><div><b>${esc(MOTEURS[id].nom)}</b><span>${esc(MOTEURS[id].desc)}<br><i style="color:${aCle(id)||id==='libre'||(id==='pc'&&E.pc.url)?'var(--ok)':'var(--doux)'}">${statutMoteur(id)}</i></span></div></div>`).join('')}
   <h3>Images</h3>
-  <p class="aide" style="margin-top:0">Ordre : clé Pollinations ➜ Hugging Face ➜ service gratuit sans clé (lent, limité). ${aCle('pollinations')?'<span class="ok">Pollinations actif ✓</span>':''} ${aCle('hf')?'<span class="ok">Hugging Face actif ✓</span>':''}</p>
-  <button class="btn" id="rHf">🤗 Jeton Hugging Face (images gratuites)</button>
+  <p class="aide" style="margin-top:0">Service actuel : ${esc(imagesPretes()?nomServiceImages():'aucun choisi (gratuit sans clé par défaut)')}. ${aCle('pollinations')?'<span class="ok">Pollinations actif ✓</span>':''} ${aCle('hf')?'<span class="ok">Hugging Face actif ✓</span>':''}</p>
+  <button class="btn" id="rHf">🖼 Choisir mon service d'images</button>
   <button class="btn" id="rDiag">🩺 Tester mes connexions</button>
   <h3>Voix</h3>
   <div class="carte-m ${E.voixActive?'on':''}" id="rVoixOn"><span class="r"></span><div><b>Clipia répond à voix haute</b><span>Désactive pour lire seulement.</span></div></div>
@@ -314,7 +314,7 @@ function majReglages(){
   chargerVoix();
   $('#rAssist').onclick=()=>assistant(0);
   $$('.carte-m[data-m]',p).forEach(c=>c.onclick=()=>configMoteur(c.dataset.m));
-  $('#rDiag').onclick=lancerDiagnostic;$('#rHf').onclick=configHF;$('#rPc').onclick=configPC;
+  $('#rDiag').onclick=lancerDiagnostic;$('#rHf').onclick=()=>configImages(()=>{fermerTout();majReglages()});$('#rPc').onclick=configPC;
   $('#rVoixOn').onclick=()=>{E.voixActive=!E.voixActive;sauver();majMuet();majReglages()};
   $('#voix').onchange=e=>{E.voixNom=e.target.value;sauver();parler('Voici ma voix.')};
   $('#vit').oninput=e=>{E.vitesse=parseFloat(e.target.value);$('#vv').textContent=E.vitesse.toFixed(1);sauver()};
@@ -350,6 +350,27 @@ async function lancerDiagnostic(){
     aff([]);const L=await diagnostic(aff);aff(L);$('#dg',r).lastChild.remove();
     $('#dgc',r).onclick=()=>{const t=L.map(x=>(x.ok?'OK  ':'ERR ')+x.t).join('\n');try{navigator.clipboard.writeText(t);toast('Rapport copié.')}catch(e){toast('Copie impossible.')}}});
 }
+function imagesPretes(){return aCle('pollinations')||aCle('hf')||M.lire('imagesSansCle',false)}
+function nomServiceImages(){return aCle('pollinations')?'Pollinations':aCle('hf')?'Hugging Face':'gratuit sans clé'}
+function configImages(apres){
+  const m=MOTEURS.pollinations;
+  libre(`<h2>🖼 Images et clips vidéo</h2><p class="doux">Choisis comment Clipia crée tes images.</p>
+  <div class="carte-m ${aCle('pollinations')?'on':''}" id="iPol"><span class="r"></span><div><b>🌸 Pollinations · recommandé</b><span>Clé gratuite, rapide et fiable. Elle sert seulement aux images : ton cerveau ne change pas.</span></div></div>
+  <div id="iPolForm" style="display:none"><ol class="aide" style="padding-left:18px;margin-top:0">${m.etapes.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+  <button class="btn" id="iLien">🌐 Ouvrir la page pour créer la clé</button>
+  <div class="champ"><label>Colle ta clé ici</label><input type="password" id="iCle" placeholder="${esc(m.ph||'')}" value="${esc(E.cles.pollinations||'')}" autocomplete="off" spellcheck="false"></div>
+  <button class="btn p" id="iOk">Tester et activer</button></div>
+  <div class="carte-m ${!aCle('pollinations')&&!aCle('hf')&&M.lire('imagesSansCle',false)?'on':''}" id="iLibre"><span class="r"></span><div><b>⚡ Gratuit sans clé</b><span>Rien à créer, ça marche tout de suite. Plus lent, avec une attente entre deux images.</span></div></div>
+  <div class="aide" id="iMsg">Ta clé reste sur ce téléphone.</div>
+  <p class="aide">Tu as déjà un jeton Hugging Face ? <a href="#" id="iHf">L'utiliser à la place</a>.</p>`,r=>{
+    $('#iPol',r).onclick=()=>{$('#iPolForm',r).style.display='';$('#iCle',r).focus()};
+    $('#iLien',r).onclick=()=>ouvrirLien(m.lien);
+    $('#iOk',r).onclick=async()=>{const v=nettoyerCle($('#iCle',r).value),msg=$('#iMsg',r);if(v.length<12){msg.innerHTML='<span class="ko">Ça ne ressemble pas à une clé.</span>';return}msg.textContent='Je teste…';
+      const t=await testerMoteur('pollinations',v);if(!t.ok){msg.innerHTML='<span class="ko">'+esc(t.erreur)+'</span>';return}
+      E.cles.pollinations=v;sauver();msg.innerHTML='<span class="ok">✓ Images activées avec Pollinations.</span>';toast('Images activées ✓');setTimeout(()=>{if(apres)apres()},700)};
+    $('#iLibre',r).onclick=()=>{M.ecrire('imagesSansCle',true);$('#iLibre',r).classList.add('on');$('#iMsg',r).innerHTML='<span class="ok">✓ Images activées en mode gratuit sans clé.</span>';toast('Images activées ✓');setTimeout(()=>{if(apres)apres()},700)};
+    $('#iHf',r).onclick=e=>{e.preventDefault();configHF()}})
+}
 function configHF(){
   libre(`<h2>🤗 Hugging Face</h2><p class="doux">Un jeton gratuit pour générer des images (FLUX).</p><ol class="aide" style="padding-left:18px;margin-top:0"><li>Ouvre la page et connecte-toi.</li><li>Crée un jeton de type « Read » (ou « Fine-grained » avec accès aux Inference Providers).</li><li>Colle-le ici.</li></ol><button class="btn" id="hl">🌐 Ouvrir la page</button><div class="champ"><input type="password" id="hk" placeholder="hf_…" value="${esc(E.cles.hf||'')}" autocomplete="off"></div><button class="btn p" id="hok">Tester et activer</button><div class="aide" id="hm"></div>`,r=>{
     $('#hl',r).onclick=()=>ouvrirLien('https://huggingface.co/settings/tokens');
@@ -380,12 +401,12 @@ function assistant(n){
   <div class="champ"><label>Voix</label><select id="voix"></select></div><div class="champ"><label>Vitesse <span id="vv">${Number(E.vitesse).toFixed(1)}</span>×</label><input type="range" id="vit" min="0.6" max="1.6" step="0.05" value="${E.vitesse}" style="width:100%;accent-color:#7c5cff"></div><div class="aide" id="aideVoix"></div>
   <button class="btn" id="aEcoute">🔊 Écouter la voix</button><button class="btn" id="aMicro">🎙 Autoriser et tester le micro</button><div class="aide" id="aMic"></div>`}
   if(n===3){titre='Mon cerveau';peutPasser=true;corps=`<p class="doux">C'est lui qui réfléchit, écrit le code et dirige les agents. Choisis-en un : une clé gratuite se crée en 1 minute.</p><div id="aMot">${['groq','gemini','zai','pollinations','openrouter','pc'].map(id=>`<div class="carte-m ${E.moteur===id&&(aCle(id)||id==='pc')?'on':''}" data-m="${id}"><span class="r"></span><div><b>${esc(MOTEURS[id].nom)}${id==='groq'?' · recommandé':id==='zai'?' · facultatif · code':''}</b><span>${esc(MOTEURS[id].desc)}${aCle(id)?' — <i style="color:var(--ok)">clé enregistrée ✓</i>':''}</span></div></div>`).join('')}</div><div id="aForm"></div><p class="aide">Sans clé, Clipia utilise le moteur « Libre » : il marche, mais très lentement et sans garantie.</p>`}
-  if(n===4){titre='Mes pouvoirs';peutPasser=true;const img=aCle('pollinations')||aCle('hf');corps=`<p class="doux">Voici ce que je saurai faire une fois ton cerveau relié :</p>
+  if(n===4){titre='Mes pouvoirs';peutPasser=true;const img=imagesPretes();corps=`<p class="doux">Voici ce que je saurai faire une fois ton cerveau relié :</p>
   <div class="carte-m on" style="cursor:default"><span class="r"></span><div><b>💻 Code</b><span>Applis, jeux, sites — avec aperçu et enregistrement.</span></div></div>
   <div class="carte-m on" style="cursor:default"><span class="r"></span><div><b>🎵 Musique</b><span>Je compose sur le téléphone, sans service externe.</span></div></div>
   <div class="carte-m on" style="cursor:default"><span class="r"></span><div><b>🧩 Agents et sous-agents</b><span>5 agents prêts à l'emploi, et je peux en créer d'autres.</span></div></div>
-  <div class="carte-m ${img?'on':''}" style="cursor:default"><span class="r"></span><div><b>🖼 Images et 🎬 clips vidéo</b><span>${img?'Images fiables ✓ ('+(aCle('pollinations')?'Pollinations':'Hugging Face')+')':'Possible sans clé, mais lent et limité. Pour des images fiables, ajoute un jeton gratuit :'}</span></div></div>
-  ${img?'':'<button class="btn" id="aHf">🤗 Ajouter un jeton Hugging Face (gratuit)</button>'}`}
+  <div class="carte-m ${img?'on':''}" id="aImg"><span class="r"></span><div><b>🖼 Images et 🎬 clips vidéo</b><span>${img?'Activé ✓ ('+esc(nomServiceImages())+') — touche pour changer':'Touche ici pour choisir comment je crée les images.'}</span></div></div>
+  ${img?'':'<button class="btn" id="aImgBtn">🖼 Activer les images</button>'}`}
   if(n===5){titre='Ton ordinateur (facultatif)';peutPasser=true;corps=`<p class="doux">Relie Clipia sur ton PC pour agir sur tes fichiers et tes programmes depuis ici.</p><div id="aPc"></div>`}
   if(n===6){titre='Tout est prêt ✨';corps=`<p class="doux">${esc(exemple())}</p><div class="carte-m on" style="cursor:default"><span class="r"></span><div><b>Cerveau</b><span>${esc(MOTEURS[moteursPrets()[0]].nom)}${moteursPrets()[0]==='libre'?' — limité : ajoute une clé gratuite dans Réglages quand tu veux':''}</span></div></div><p class="aide">Touche la sphère pour parler, ou ouvre l'onglet <b>Créer</b> pour lancer une image, une musique, un clip ou du code.</p>`}
   A.innerHTML=`<div class="prog">${Array.from({length:NB},(_,i)=>`<i class="${i<=n?'f':''}"></i>`).join('')}</div><h1>${titre}</h1><div class="corps">${corps}</div><div class="pied">${n>0?'<button class="btn" id="aRet">Retour</button>':''}${peutPasser?'<button class="btn" id="aPasse">Passer</button>':''}<button class="btn p" id="aSuiv">${n===NB-1?'Commencer':'Suivant'}</button></div>`;
@@ -403,7 +424,7 @@ function assistant(n){
       else if(Reco){const r=new Reco();r.lang='fr-FR';r.onresult=ev=>{$('#aMic',A).innerHTML='<span class="ok">✓ J\'ai entendu : « '+esc(ev.results[0][0].transcript)+' »</span>'};r.onerror=ev=>{$('#aMic',A).innerHTML='<span class="ko">Micro indisponible ('+esc(ev.error)+').</span>'};try{r.start()}catch(e){}}
       else $('#aMic',A).innerHTML='<span class="ko">Dictée non disponible ici.</span>'}}
   if(n===3){$$('#aMot .carte-m',A).forEach(c=>c.onclick=()=>{const id=c.dataset.m;$$('#aMot .carte-m',A).forEach(x=>x.classList.toggle('on',x===c));if(id==='pc')formPC($('#aForm',A),()=>{E.moteur='pc';sauver()});else formMoteur(id,$('#aForm',A),()=>{$('#aForm',A).scrollIntoView({behavior:'smooth'})});$('#aForm',A).scrollIntoView({behavior:'smooth'})})}
-  if(n===4){const h=$('#aHf',A);if(h)h.onclick=()=>{configHF()}}
+  if(n===4){const ouvre=()=>configImages(()=>{fermerTout();assistant(4)});$('#aImg',A).onclick=ouvre;const h=$('#aImgBtn',A);if(h)h.onclick=ouvre}
   if(n===5)formPC($('#aPc',A));
 }
 /* l'assistant masque les feuilles standard : on les remonte au-dessus */
