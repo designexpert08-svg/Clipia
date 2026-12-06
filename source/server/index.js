@@ -65,7 +65,8 @@ import * as licence from './noyau/licence.js';
 import * as pontOC from './noyau/pont-openclaw.js';
 import * as distant from './noyau/acces-distant.js';
 import { creerVitrine } from './vitrine.js';
-import { creerGmailAppli } from './gmail-appli.js';
+import { creerGmailAppli, envoyerSmtp, construireMime } from './gmail-appli.js';
+import { creerFacturation } from './facturation.js';
 import * as appareils from './noyau/appareils.js';
 import * as chatTel from './noyau/chat-telephone.js';
 import * as auditMod from './noyau/audit.js';
@@ -255,6 +256,11 @@ async function repondreMessage(texte, opts = {}, ctx = {}) {
 
 const vitrine = creerVitrine({ dossier: DATA_DIR, urlPublique: () => env('PUBLIC_URL', '') });
 const gmailAppli = creerGmailAppli({ vault });
+const facturation = creerFacturation({ dossier: DATA_DIR, envoyerMail: async ({ a, copie, sujet, texte, pieces }) => {
+  const id = { adresse: vault.get('GMAIL_ADRESSE'), motDePasse: vault.get('GMAIL_MDP_APPLI') };
+  if (!id.adresse || !id.motDePasse) throw new Error('Gmail n\'est pas relié au serveur (Réglages d\'envoi).');
+  await envoyerSmtp(id, [a, copie].filter(Boolean), construireMime({ a, sujet, texte, pieces }));
+} });
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
@@ -288,6 +294,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (p.startsWith('/api/telephone/vitrine/') && await vitrine.telephone(req, res, p, jbody, json)) return;
   if (p.startsWith('/api/telephone/gmail/') && await gmailAppli(req, res, p, url, jbody, json)) return;
+  if (p.startsWith('/api/telephone/facturation/') && await facturation.routes(req, res, p, url, jbody, json)) return;
   if (RESEAU) {
     const ck = /(?:^|; )clipia_code=(\d+)/.exec(req.headers.cookie || '');
     const ok = (ck && ck[1] === CODE_ACCES) || req.headers.authorization === 'Bearer ' + CODE_ACCES

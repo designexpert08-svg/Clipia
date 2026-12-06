@@ -68,7 +68,7 @@ export async function envoyerSmtp({ adresse, motDePasse }, a, mime) {
     await smtpCmd(c, 'AUTH PLAIN ' + Buffer.from('\0' + adresse + '\0' + motDePasse).toString('base64'), [235]);
     if (!a) { await smtpCmd(c, 'QUIT', [221]).catch(() => {}); return { ok: true }; }   // simple test de connexion
     await smtpCmd(c, `MAIL FROM:<${adresse}>`, [250]);
-    await smtpCmd(c, `RCPT TO:<${a}>`, [250, 251]);
+    for (const dest of [].concat(a).filter(Boolean)) await smtpCmd(c, `RCPT TO:<${dest}>`, [250, 251]);
     await smtpCmd(c, 'DATA', [354]);
     const corps = (/^from:/im.test(mime.split(/\r?\n\r?\n/)[0]) ? '' : `From: <${adresse}>\r\n`) + `Date: ${new Date().toUTCString()}\r\nMessage-ID: <${Date.now().toString(36)}.${Math.random().toString(36).slice(2)}@clipia>\r\n` + mime;
     c.ecrire(corps.replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..') + '\r\n.\r\n');
@@ -128,6 +128,17 @@ export async function chercherImap({ adresse, motDePasse }, { de, depuis, n = 3 
     await imapCmd(c, 'LOGOUT').catch(() => {});
     return out;
   } finally { c.fermer(); }
+}
+
+/* Message complet (texte + pièces jointes HTML), encodé pour SMTP */
+export function construireMime({ a, sujet, texte, pieces = [] }) {
+  const b64 = (t) => Buffer.from(t, 'utf8').toString('base64').replace(/.{76}/g, '$&\r\n');
+  const f = 'clipia' + Math.random().toString(36).slice(2);
+  let m = `To: ${a}\r\nSubject: =?UTF-8?B?${Buffer.from(sujet || '', 'utf8').toString('base64')}?=\r\nMIME-Version: 1.0\r\n`;
+  if (!pieces.length) return m + `Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64(texte)}`;
+  m += `Content-Type: multipart/mixed; boundary="${f}"\r\n\r\n--${f}\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64(texte)}\r\n`;
+  for (const p of pieces) { const nom = String(p.nom).replace(/[^\w.-]/g, '_'); m += `--${f}\r\nContent-Type: text/html; charset=UTF-8; name="${nom}"\r\nContent-Disposition: attachment; filename="${nom}"\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64(p.html)}\r\n`; }
+  return m + `--${f}--`;
 }
 
 /* ── Routes ───────────────────────────────────────────────────────────── */
