@@ -175,7 +175,7 @@ executer=async function(a,ctx){if(ctx&&ctx.compteur&&ctx.agent&&ctx.agent.equipe
 {let m=false;EQUIPE.forEach(d=>{const x=E.agents.find(a=>a.id===d.id);if(!x){E.agents.push(JSON.parse(JSON.stringify(d)));m=true}else{['emoji','yeux','equipe'].forEach(k=>{if(x[k]!==d[k]){x[k]=d[k];m=true}});d.outils.forEach(o=>{if(!x.outils.includes(o)){x.outils.push(o);m=true}})}});if(m)sauver()}
 
 /* ═══ VUE : TABLEAU DE L'ÉQUIPE ═════════════════════════════════════════════ */
-const ETAPES=[['nouveau','À vérifier'],['sans_site','Sans site'],['a_auditer','À auditer'],['audite','Audité'],['besoin_analyse','Besoins'],['solution','Solution'],['demo','Démo'],['proposition','Proposition'],['pret_envoi','Prêt à envoyer'],['contacte','Contacté'],['relance','Relance'],['rdv','Rendez-vous'],['gagne','Gagné'],['perdu','Perdu']];
+const ETAPES=[['nouveau','À vérifier'],['sans_site','Sans site'],['a_auditer','À auditer'],['audite','Audité'],['besoin_analyse','Besoins'],['solution','Solution'],['demo','Démo'],['proposition','Proposition'],['maquette','Maquette prête'],['a_valider','Mail à valider'],['pret_envoi','Prêt à envoyer'],['envoye','Mail envoyé'],['ouvert','Maquette ouverte'],['repondu','A répondu'],['a_rappeler','À rappeler'],['a_relancer','À relancer'],['contacte','Contacté'],['relance','Relance'],['rdv','Rendez-vous'],['gagne','Gagné'],['perdu','Perdu']];
 let vueOuverte=false;
 function majVue(){if(vueOuverte&&document.getElementById('eqVue'))remplir(document.getElementById('libreContenu'))}
 function remplir(r){const t=T(),agents=E.agents.filter(a=>a.equipe==='startup');
@@ -190,7 +190,7 @@ function remplir(r){const t=T(),agents=E.agents.filter(a=>a.equipe==='startup');
   r.querySelectorAll('[data-lien]').forEach(l=>l.onclick=e=>{e.preventDefault();ouvrirLien(l.dataset.lien)});
   const v=r.querySelector('#eqVider');if(v)v.onclick=()=>{if(v.dataset.ok){sauverT({n:0,prospects:[],messages:[]});remplir(r)}else{v.dataset.ok=1;v.textContent='Toucher encore pour confirmer'}}}
 function ouvrirTableau(){vueOuverte=true;libre('',r=>remplir(r))}
-window.EQUIPE={ouvrirTableau};
+window.EQUIPE={ouvrirTableau,majVue};
 if(window.OUTILS_PLUS)OUTILS_PLUS.push({id:'equipe',ico:'📋',nom:'Tableau de l\'équipe start-up',ouvrir:ouvrirTableau});
 /* bouton dans l'onglet Agents, et emblème devant chaque nom */
 if(typeof majAgents==='function'){const _maj=majAgents;majAgents=function(){_maj.apply(this,arguments);const p=document.getElementById('pAgents');if(!p)return;

@@ -4,7 +4,7 @@
 (()=>{
 const TAU=Math.PI*2;
 const etat=()=>{try{return E}catch(e){return null}};   // E est un const global : pas sur window
-const COULEURS={leo:'#ffb703',filou:'#ff7b2c',hulotte:'#9b7dff',mimi:'#3ddc97',bricole:'#d08a4f',pixel:'#ff5fa2',turbo:'#29c7ff',plume:'#5b8cff',caramel:'#ff4d6d',pompon:'#b8f03c',zen:'#2ec4b6',
+const COULEURS={leo:'#ffb703',filou:'#ff7b2c',hulotte:'#9b7dff',mimi:'#3ddc97',bricole:'#d08a4f',pixel:'#ff5fa2',turbo:'#29c7ff',plume:'#5b8cff',caramel:'#ff4d6d',pompon:'#b8f03c',pilou:'#dfe6ff',zen:'#2ec4b6',
   codeur:'#42d7ff',illustrateur:'#ff6ba8',compositeur:'#ffd34d',realisateur:'#ff9a5c',chef:'#43e6a8',psychologue:'#c9a0ff',coach:'#ff5a5a',conteur:'#ffcf5a',professeur:'#6aa8ff',conseil:'#5fe0d0',clipia:'#9682ff'};
 const hash=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return h};
 function hsl2rgb(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return[f(0)*255|0,f(8)*255|0,f(4)*255|0]}
