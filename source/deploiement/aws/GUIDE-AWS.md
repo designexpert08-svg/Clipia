@@ -143,3 +143,11 @@ Ne mettez **jamais** une clé dans GitHub, dans un message, ou dans les « Donn�
 - Deux conteneurs : **clipia** (le serveur Node.js, non exposé directement) et **caddy** (HTTPS automatique avec Let's Encrypt, adresse gratuite `sslip.io`).
 - Les données de Clipia (conversations, médias, coffre) sont dans `/opt/clipia-donnees` et survivent aux redémarrages.
 - Ollama (IA locale) n'est **pas** installé : 2 Go de mémoire ne suffisent pas. Clipia utilise les moteurs en ligne dont vous donnez la clé.
+
+---
+
+## Les agents : un écran et une machine chacun
+
+- `https://…sslip.io/agents` : touchez un agent pour ouvrir **son écran** (`/agents/<agent>`). Trois onglets : **Travail en direct** (chaque étape), **Discussion** (vos messages deviennent des instructions lues à sa prochaine étape ; au repos, il vous répond), **Fichiers** (trombone : tout type, 200 Mo au plus).
+- **WhatsApp** : enregistrez votre numéro en haut de `/agents`. Un agent peut alors vous écrire (outil `contacter_personne`), et vous lui répondez en commençant par `@agent`, par exemple `@developpeur ajoute un bouton`. Il faut que le connecteur WhatsApp de Clipia soit configuré (jeton, identifiant de numéro, secret d'application).
+- **Une machine par agent** : `bac-developpeur`, `bac-autonome`, `bac-travaux` et `bac-agents` sont des conteneurs séparés, sans accès à internet, sans clé, en utilisateur non root, chacun avec son propre disque (`/opt/clipia-donnees/projets` pour le développeur, `/opt/clipia-machines/<agent>` pour les autres). Avec 2 Go, le serveur `t4g.small` est juste : passez en `t4g.medium` (4 Go) si les agents travaillent souvent en même temps.

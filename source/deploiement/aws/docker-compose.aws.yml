@@ -1,10 +1,33 @@
-# Clipia sur un serveur AWS (EC2) : Clipia + Caddy (HTTPS automatique).
+# Clipia sur un serveur AWS (EC2) : orchestrateur Clipia + Caddy (HTTPS) + une machine isolée par agent.
 # Lancé par installer.sh. Aucune clé ici : elles vont dans .env (sur le serveur) ou dans l'interface de Clipia.
+#
+# Chaque agent qui exécute du code a SA machine (conteneur « bac-* ») :
+#   • son propre disque (/espace), rien d'autre de la machine hôte ;
+#   • réseau « agents » interne : AUCUN accès à internet, il ne parle qu'à l'orchestrateur ;
+#   • utilisateur non root, système de fichiers en lecture seule, aucune capacité Linux ;
+#   • aucune clé d'IA : il ne reçoit que CLIPIA_BAC_JETON.
+# Étape suivante prévue : les mêmes images sur ECS Fargate (une microVM par agent).
+
+x-bac: &bac
+  build: ../../agent-runner
+  image: clipia-agent-runner
+  restart: unless-stopped
+  user: "1000:1000"
+  read_only: true
+  tmpfs: ["/tmp:size=256m,uid=1000,gid=1000"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [agents]
+  mem_limit: 384m
+  pids_limit: 256
+  cpus: 1.0
+
 services:
   clipia:
     build: ../..
     container_name: clipia
     restart: unless-stopped
+    user: "1000:1000"
     env_file: .env
     environment:
       HOST: 0.0.0.0            # mode réseau : le code d'accès devient obligatoire
@@ -12,21 +35,57 @@ services:
       CLIPIA_DATA_DIR: /data
       CLIPIA_NO_BROWSER: 1
       CLIPIA_CONCURRENCY: 2
+      CLIPIA_BAC_DEVELOPPEUR: http://bac-developpeur:8790
+      CLIPIA_BAC_AUTONOME: http://bac-autonome:8790
+      CLIPIA_BAC_TRAVAUX: http://bac-travaux:8790
+      CLIPIA_BAC_AGENTS: http://bac-agents:8790
     volumes:
       - /opt/clipia-donnees:/data
     expose: ["8787"]           # jamais publié directement : seul Caddy est exposé
-    mem_limit: 1400m
+    networks: [web, agents]
+    mem_limit: 1200m
+
+  bac-developpeur:
+    <<: *bac
+    container_name: bac-developpeur
+    environment: { CLIPIA_AGENT: developpeur, CLIPIA_BAC_JETON: "${CLIPIA_BAC_JETON:?}" }
+    volumes: ["/opt/clipia-donnees/projets:/espace"]      # les projets que l'agent développeur écrit
+
+  bac-autonome:
+    <<: *bac
+    container_name: bac-autonome
+    environment: { CLIPIA_AGENT: autonome, CLIPIA_BAC_JETON: "${CLIPIA_BAC_JETON:?}" }
+    volumes: ["/opt/clipia-machines/autonome:/espace"]
+
+  bac-travaux:
+    <<: *bac
+    container_name: bac-travaux
+    environment: { CLIPIA_AGENT: travaux, CLIPIA_BAC_JETON: "${CLIPIA_BAC_JETON:?}" }
+    volumes: ["/opt/clipia-machines/travaux:/espace"]
+
+  bac-agents:                  # les autres agents (7 rôles, chat, atelier) en attendant leur machine à eux
+    <<: *bac
+    container_name: bac-agents
+    environment: { CLIPIA_AGENT: agents, CLIPIA_BAC_JETON: "${CLIPIA_BAC_JETON:?}" }
+    volumes: ["/opt/clipia-machines/agents:/espace"]
 
   caddy:
     image: caddy:2
     container_name: clipia-caddy
     restart: unless-stopped
     ports: ["80:80", "443:443"]
-    env_file: .env
+    environment:
+      CLIPIA_DOMAINE: "${CLIPIA_DOMAINE:?}"      # seule valeur utile à Caddy : il ne reçoit plus tout le .env
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-donnees:/data
+    networks: [web]
     depends_on: [clipia]
+
+networks:
+  web: {}
+  agents:
+    internal: true             # pas de passerelle vers internet
 
 volumes:
   caddy-donnees:

@@ -116,7 +116,7 @@ export async function lancer({ objectif, workflowId = null, projet = 'studio', c
         const contexte = (enDirect ? enDirect + '\n\n' : '') + (bilan.length ? 'Étapes déjà faites :\n' + bilan.map(b => `- ${b.titre} : ${b.ok ? 'OK' : 'non réussie'} — ${b.resume.slice(0, 200)}`).join('\n') + '\n\n' : '');
         const r = await converser({
           message: `${contexte}Objectif global : ${plan.comprehension}\nÉtape ${i + 1}/${plan.etapes.length} — ${et.titre}\n${consigne}\nRésultat attendu : ${et.attendu || 'concret et vérifiable'}\nTermine avec un résumé court de ce que tu as réellement obtenu.`,
-          historique: [], projet, atelier: true, sansAccord: !accords?.accorder, maxEtapes: 10,
+          historique: [], projet, atelier: true, sansAccord: !accords?.accorder, maxEtapes: 10, ctxOutils: { agent: 'autonome' },
           chaineModeles: modeles.length ? modeles : undefined, appeler, signal: ctl.signal
         }, e => ev({ ...e, etape: i }));
         if (r.attente) { maj({ statut: 'en_attente', attente: r.attente }); ev({ type: 'attente', attente: r.attente }); return { runId: run.id, statut: 'en_attente', attente: r.attente, bilan }; }

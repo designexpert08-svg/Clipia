@@ -48,7 +48,9 @@ else
   git clone --depth 1 --branch "$BRANCHE" --filter=blob:none --sparse "$DEPOT" "$DOSSIER"
   git -C "$DOSSIER" sparse-checkout set source
 fi
-mkdir -p /opt/clipia-donnees
+mkdir -p /opt/clipia-donnees/projets /opt/clipia-machines/autonome /opt/clipia-machines/travaux /opt/clipia-machines/agents
+# Orchestrateur et machines d'agents tournent en utilisateur 1000 (jamais root).
+chown -R 1000:1000 /opt/clipia-donnees /opt/clipia-machines
 
 # 3. Adresse publique (métadonnées de l'instance, IMDSv2)
 JETON=$(curl -sS -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 300')
@@ -73,6 +75,8 @@ PUBLIC_URL=https://$DOMAINE
 FIN
   chmod 600 /opt/clipia-config/.env
 fi
+# Jeton partagé orchestrateur ↔ machines des agents (ajouté aux installations existantes).
+grep -q '^CLIPIA_BAC_JETON=' /opt/clipia-config/.env || echo "CLIPIA_BAC_JETON=$(openssl rand -hex 32)" >> /opt/clipia-config/.env
 sed -i "s|^CLIPIA_DOMAINE=.*|CLIPIA_DOMAINE=$DOMAINE|; s|^PUBLIC_URL=.*|PUBLIC_URL=https://$DOMAINE|" /opt/clipia-config/.env
 ln -sf /opt/clipia-config/.env "$ENVF"
 CODE=$(grep '^CLIPIA_CODE=' /opt/clipia-config/.env | cut -d= -f2)

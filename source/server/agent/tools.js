@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { DATA_DIR } from '../lib/env.js';
 import { store } from '../lib/store.js';
 import * as postes from '../noyau/postes.js';
+import * as bac from '../lib/bac-a-sable.js';
 // Verrou : les agents de projet n'ont pas accès à internet (réglage « agents.internet »).
 const COMMANDE_RESEAU = /\b(curl|wget|ssh|scp|sftp|ftp|nc|ncat|telnet|rsync|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|bitsadmin|certutil)\b|\bgit\s+(clone|pull|push|fetch|remote)\b|\b(npm|pnpm|yarn)\s+(i|install|add|publish|update|ci)\b|\bnpx\b|\bpip3?\s+(install|download)\b|https?:\/\/|http\.server|\b(ngrok|cloudflared|localtunnel|tailscale|serve)\b/i;
 
@@ -137,6 +138,11 @@ export const OUTILS = {
       if (store.setting('agents.internet') !== true && COMMANDE_RESEAU.test(commande)) throw new AgentError('Accès internet coupé pour les agents (verrou de sécurité Clipia) : commande refusée.');
       if (!BINAIRES.has(parts[0])) throw new AgentError(`Commande refusée : « ${parts[0] } ». Autorisées : ${[...BINAIRES].join(', ')}`);
       const cwd = dans(ctx.projet);
+      // Machine dédiée à l'agent (conteneur isolé, sans internet) quand elle est configurée.
+      if (bac.actif(ctx.agent || 'developpeur')) {
+        const r = await bac.executerDansBac(ctx.agent || 'developpeur', { argv: parts, dossier: path.relative(PROJETS_DIR, cwd), delaiMs: 120000 });
+        return `(code ${r.code}, machine de l'agent)\n${String(r.sortie || '').slice(-4000) || '(aucune sortie)'}`;
+      }
       return new Promise((resolve) => {
         const ps = spawn(parts[0], parts.slice(1), { cwd, timeout: 120000 });
         let out = '';
