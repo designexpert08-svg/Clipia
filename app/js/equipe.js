@@ -180,11 +180,12 @@ let vueOuverte=false;
 function majVue(){if(vueOuverte&&document.getElementById('eqVue'))remplir(document.getElementById('libreContenu'))}
 function remplir(r){const t=T(),agents=E.agents.filter(a=>a.equipe==='startup');
   r.innerHTML=`<h2>📋 Tableau de l'équipe</h2><div id="eqVue"></div>
-  <div class="rang" style="gap:6px;flex-wrap:wrap;margin:8px 0 12px">${agents.map(a=>`<span class="choix" data-ag="${esc(a.id)}" title="${esc(a.role)}">${a.emoji} ${esc(a.nom)}</span>`).join('')}</div>
+  <div class="rang" style="gap:6px;flex-wrap:wrap;margin:8px 0 12px">${agents.map(a=>`<span class="choix" data-ag="${esc(a.id)}" title="${esc(a.role)}"><canvas data-av="${esc(a.id)}" style="width:26px;height:26px;vertical-align:middle;margin:-4px 4px -4px -4px"></canvas>${esc(a.nom)}</span>`).join('')}</div>
   <p class="aide" style="margin-top:0">Touche un agent pour lui parler. Donne une mission à Léo pour lancer toute l'équipe.</p>
   ${t.prospects.length?ETAPES.map(([k,l])=>{const L=t.prospects.filter(p=>p.statut===k);return L.length?`<h3 style="margin:14px 0 6px">${esc(l)} · ${L.length}</h3>`+L.slice(-30).map(p=>`<div class="carte-m" style="cursor:default"><div><b>${esc(p.entreprise)}</b><span>${esc([p.ville,p.tel].filter(Boolean).join(' · '))}${p.site?` · <a href="#" style="color:var(--cyan)" data-lien="${esc(p.site)}">site</a>`:' · sans site connu'}${p.notes.length?'<br><i>'+esc(p.notes[p.notes.length-1].de+' : '+p.notes[p.notes.length-1].texte.slice(0,180))+'</i>':''}</span></div></div>`).join(''):''}).join(''):'<p class="doux">Aucun prospect pour l\'instant. Dis par exemple à Léo : « Trouve-moi 20 agences immobilières sans site à Reims ».</p>'}
   <h3 style="margin:16px 0 6px">💬 Messages entre agents</h3>${t.messages.slice(-25).reverse().map(m=>`<p class="aide" style="margin:4px 0"><b>${esc(m.de)} → ${esc(m.pour)}</b> · ${esc(m.quand)}<br>${esc(m.texte.slice(0,300))}</p>`).join('')||'<p class="aide">Aucun message.</p>'}
   ${t.prospects.length?'<button class="btn" id="eqVider" style="margin-top:12px">Vider le tableau</button>':''}`;
+  if(window.Avatars)r.querySelectorAll('canvas[data-av]').forEach(c=>{c.width=c.height=52;Avatars.attacher(c,c.dataset.av)});
   r.querySelectorAll('[data-ag]').forEach(c=>c.onclick=()=>{E.agentActif=c.dataset.ag;sauver();vueOuverte=false;fermerTout();majMoteur();if(typeof majAgents==='function')majAgents();changerVue('parler')});
   r.querySelectorAll('[data-lien]').forEach(l=>l.onclick=e=>{e.preventDefault();ouvrirLien(l.dataset.lien)});
   const v=r.querySelector('#eqVider');if(v)v.onclick=()=>{if(v.dataset.ok){sauverT({n:0,prospects:[],messages:[]});remplir(r)}else{v.dataset.ok=1;v.textContent='Toucher encore pour confirmer'}}}
@@ -194,5 +195,5 @@ if(window.OUTILS_PLUS)OUTILS_PLUS.push({id:'equipe',ico:'📋',nom:'Tableau de l
 /* bouton dans l'onglet Agents, et emblème devant chaque nom */
 if(typeof majAgents==='function'){const _maj=majAgents;majAgents=function(){_maj.apply(this,arguments);const p=document.getElementById('pAgents');if(!p)return;
   if(!p.querySelector('#eqBtn')){const b=document.createElement('button');b.className='btn p';b.id='eqBtn';b.style.margin='6px 0 12px';b.textContent='📋 Tableau de l\'équipe start-up';b.onclick=ouvrirTableau;const h=p.querySelector('h1');if(h&&h.nextElementSibling)h.nextElementSibling.after(b);else p.prepend(b)}
-  p.querySelectorAll('.ag > b').forEach(b=>{const a=E.agents.find(x=>x.nom===b.textContent);const em=a&&(a.emoji||(typeof emblemeAgent==='function'?emblemeAgent(a):''));if(em&&!b.dataset.em){b.dataset.em=1;b.textContent=em+' '+b.textContent}})}}
+  /* l'avatar animé de chaque agent est ajouté par avatars.js */}}
 })();

@@ -134,7 +134,7 @@ function majTiroir(){
   E.agents.map(a=>`<div class="tag ${E.agentActif===a.id?'actif':''}" data-ag="${esc(a.id)}"><canvas width="104" height="104" data-id="${esc(a.id)}"></canvas><div><b>${esc(a.nom)}</b><span>${esc(a.role)}</span></div><button class="rond" data-pc="${esc(a.id)}" aria-label="Voir son poste" style="width:38px;height:38px;font-size:16px;margin-left:auto;flex:0 0 auto">🖥</button></div>`).join('')+
   `<div class="tout" data-act="nouvel"><i>＋</i>Nouvel agent</div><h4>Outils</h4>`+
   OUTILS_PLUS.map(o=>`<div class="tout" data-o="${esc(o.id)}"><i>${o.ico}</i>${esc(o.nom)}</div>`).join('');
-  $$('#tiroir canvas').forEach(c=>creerAvatar(c,c.dataset.id,c.dataset.id==='clipia'));
+  $$('#tiroir canvas').forEach(c=>window.Avatars?Avatars.attacher(c,c.dataset.id):creerAvatar(c,c.dataset.id,c.dataset.id==='clipia'));
 }
 function ouvrirTiroir(o){if(o){majTiroir();AV.forEach(a=>{a.t0=performance.now()-R(0,2500)})}tiroir.classList.toggle('on',o);voile2.classList.toggle('on',o)}
 poignee.onclick=()=>ouvrirTiroir(true);voile2.onclick=()=>ouvrirTiroir(false);

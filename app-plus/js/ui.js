@@ -45,12 +45,11 @@ function visageAgent(X,Y,base,m,t,ag){
   else{cx.strokeStyle='#3b0d33';cx.lineWidth=Math.max(2,base*.04);cx.beginPath();cx.arc(X,my-base*.09,base*.13,.2*Math.PI,.8*Math.PI);cx.stroke()}
   // emblème et nom
   const bob=Math.sin(t/500)*base*.03;cx.font=`${Math.round(base*.42)}px system-ui,"Apple Color Emoji","Noto Color Emoji",sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
-  cx.fillText(emblemeAgent(ag),X+base*.72,Y-base*.8+bob);
-  const nom=(ag&&ag.nom)||'';cx.font=`800 ${Math.max(14,Math.round(base*.24))}px system-ui,sans-serif`;cx.shadowColor='rgba(150,120,255,.9)';cx.shadowBlur=base*.12;cx.fillStyle='#f4f2ff';
-  cx.fillText(nom,X,Y-base*1.42);cx.restore();
+  const nom=(ag&&ag.nom)||'';cx.font=`800 ${Math.max(14,Math.round(base*.24))}px system-ui,sans-serif`;const cn=window.Avatars?Avatars.rgb(ag):[150,120,255];cx.shadowColor=`rgba(${cn[0]},${cn[1]},${cn[2]},.95)`;cx.shadowBlur=base*.14;cx.fillStyle='#f4f2ff';
+  cx.fillText(nom,X,Y-base*1.42+bob);cx.restore();
 }
 function dessiner(t){
-  const m=modeSphere(),c=COUL[m];for(let i=0;i<3;i++)coul[i]+=(c[i]-coul[i])*.06;actif+=((m==='calme'?0:1)-actif)*.06;const ca2=ANN[m];for(let i=0;i<3;i++)annC[i]+=(ca2[i]-annC[i])*.06;const ann=annC.map(Math.round);
+  const m=modeSphere(),agA=E.agentActif?E.agents.find(a=>a.id===E.agentActif):null,cA=agA&&window.Avatars?Avatars.rgb(agA):null,c=(m==='calme'&&cA)||COUL[m];for(let i=0;i<3;i++)coul[i]+=(c[i]-coul[i])*.06;actif+=((m==='calme'?0:1)-actif)*.06;const ca2=cA&&m!=='parle'?cA:ANN[m];for(let i=0;i<3;i++)annC[i]+=(ca2[i]-annC[i])*.06;const ann=annC.map(Math.round);const actA=cA?Math.max(actif,.75):actif;if(document.body.classList.contains('agent-on')!==!!agA)document.body.classList.toggle('agent-on',!!agA);
   const piqueV=m==='ecoute'?.2+E.niveau*.75:m==='travail'?.8+.3*Math.sin(t/420):0;pique+=(piqueV-pique)*.15;
   const DIR=LOBES.map((l,k)=>{const a=l.a+t/1000*l.v*.6,bb=l.b+.4*Math.sin(t/1700+l.p),f=m==='ecoute'?Math.max(0,Math.sin(t/(110+k*23)+l.p))*(.5+E.niveau):(.5+.5*Math.sin(t/(260+k*41)+l.p));return[Math.sin(bb)*Math.cos(a),Math.cos(bb),Math.sin(bb)*Math.sin(a),f]});
   const vit=m==='travail'?2.8:m==='ecoute'?1.5:m==='parle'?1.2:.55;S3.vit+=(vit-S3.vit)*.05;
@@ -62,7 +61,7 @@ function dessiner(t){
   for(let i=0;i<NP;i++){const p=PTS[i],w=1+S3.amp*1.4*Math.sin(t/260+p[0]*5+p[1]*4+(m==='parle'?p[2]*6:0))+(pique>.01?pique*DIR.reduce((acc,d)=>{const q=p[0]*d[0]+p[1]*d[1]+p[2]*d[2];return q>0?acc+Math.pow(q,14)*d[3]*1.05:acc},0):0),x0=p[0]*w,y0=p[1]*w,z0=p[2]*w,x=x0*ca+z0*sa,z=-x0*sa+z0*ca;out.push([x,y0*cb-z*sb,y0*sb+z*cb,p[3]])}
   out.sort((a,b)=>a[2]-b[2]);
   for(const p of out){const f=1/(1.9-p[2]*.62),l=(p[2]+1)/2,s=(1.2+p[3]*1.8)*f*(base/110)*(.6+l*.8);cx.fillStyle=`rgba(${Math.min(255,r+Math.round(l*60))},${Math.min(255,g+Math.round(l*50))},${Math.min(255,b+20)},${.18+l*.8})`;cx.beginPath();cx.arc(X+p[0]*base*f*1.08,Y+p[1]*base*f*1.08,Math.max(.5,s),0,6.283);cx.fill()}
-  [[.34,.5,1],[.22,-.9,-1],[.42,1.7,1]].forEach((q,k)=>{cx.save();cx.translate(X,Y);cx.rotate(S3.rot*q[2]*.8+q[1]);cx.scale(1,q[0]);cx.strokeStyle=`rgba(${ann[0]},${ann[1]},${ann[2]},${.28-k*.05+actif*.45})`;cx.lineWidth=1.3+actif*.9;cx.setLineDash(actif>.5?[]:[2,7]);cx.beginPath();cx.arc(0,0,base*(1.32+k*.08),0,6.283);cx.stroke();cx.restore()});
+  [[.34,.5,1],[.22,-.9,-1],[.42,1.7,1]].forEach((q,k)=>{cx.save();cx.translate(X,Y);cx.rotate(S3.rot*q[2]*.8+q[1]);cx.scale(1,q[0]);cx.strokeStyle=`rgba(${ann[0]},${ann[1]},${ann[2]},${.28-k*.05+actA*.45})`;cx.lineWidth=1.3+actA*.9;cx.setLineDash(actA>.5?[]:[2,7]);cx.beginPath();cx.arc(0,0,base*(1.32+k*.08),0,6.283);cx.stroke();cx.restore()});
   if(m==='ecoute'||m==='parle'||m==='travail'){cx.strokeStyle=`rgba(${ann[0]},${ann[1]},${ann[2]},.4)`;cx.lineWidth=2;for(let k=0;k<3;k++){const ph=((t/900)+k/3)%1;cx.globalAlpha=1-ph;cx.beginPath();cx.arc(X,Y,base*(1.1+ph*.9),0,6.283);cx.stroke()}cx.globalAlpha=1}
   cx.setLineDash([]);{const ag=E.agentActif?E.agents.find(a=>a.id===E.agentActif):null;if(ag)visageAgent(X,Y,base,m,t,ag)}
   requestAnimationFrame(dessiner);
@@ -292,7 +291,7 @@ function majAgents(){
   E.agents.map(a=>`<div class="ag ${E.agentActif===a.id?'actif':''}"><b>${esc(a.nom)}</b><p class="aide" style="margin:2px 0 0">${esc(a.role)}</p><div class="tags">${a.outils.map(o=>`<i>${esc(LIBELLE_OUTIL[o]||o)}</i>`).join('')}${a.sousAgents.length?`<i>↳ ${esc(a.sousAgents.join(', '))}</i>`:''}</div><div class="rang"><button class="btn mini" data-a="actif" data-id="${a.id}">${E.agentActif===a.id?'✓ Actif':'Parler à lui'}</button><button class="btn mini" data-a="edit" data-id="${a.id}">Modifier</button></div></div>`).join('')+
   `<button class="btn p" data-a="nouveau" style="margin-top:6px">+ Nouvel agent</button><button class="btn" data-a="equipe">✨ Demander à Clipia de créer une équipe</button>`;
   p.onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
-    if(a==='actif'){E.agentActif=b.dataset.id;sauver();majMoteur();majAgents();if(b.dataset.id)toast('Agent actif : <b>'+esc(E.agents.find(x=>x.id===b.dataset.id).nom)+'</b>. Retourne dans Parler.')}
+    if(a==='actif'){E.agentActif=b.dataset.id;sauver();majMoteur();majAgents();toast((b.dataset.id?'Tu parles à <b>'+esc(E.agents.find(x=>x.id===b.dataset.id).nom)+'</b>.':'Tu parles à <b>Clipia</b>.'));changerVue('parler')}
     if(a==='edit')formAgent(E.agents.find(x=>x.id===b.dataset.id));
     if(a==='nouveau')formAgent(null);
     if(a==='equipe')libre(`<h2>✨ Créer une équipe</h2><p class="doux">Décris ton projet : Clipia crée les agents et sous-agents adaptés.</p><textarea id="lt" rows="4" placeholder="Lancer ma boutique de t-shirts en ligne" style="min-height:100px"></textarea><div style="height:12px"></div><button class="btn p" id="lgo">Créer l'équipe</button>`,r=>{$('#lgo',r).onclick=()=>{const t=$('#lt',r).value.trim();if(!t)return;fermerTout();changerVue('parler');demander('Crée une équipe d\'agents et de sous-agents pour : '+t)}})}
