@@ -1,7 +1,7 @@
 # Clipia pour Android
 
 Application Android de Clipia. Elle affiche la page de Clipia
-(`https://fabriceclin02-glitch.github.io/clipia/app/`) et lui prête la voix du
+(`https://designexpert08-svg.github.io/Clipia/app/`) et lui prête la voix du
 téléphone : la reconnaissance vocale et la synthèse vocale d'Android, qui ne
 sont pas disponibles autrement dans une WebView.
 

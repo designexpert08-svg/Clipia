@@ -168,7 +168,7 @@ async function appelChat(id,msgs){
   const m=MOTEURS[id];
   const modele=id==='pollinations'?await choisirModelePollinations():modeleDe(id);
   const h={'content-type':'application/json'};if(id!=='libre')h.authorization='Bearer '+E.cles[id];
-  if(id==='openrouter'){h['HTTP-Referer']='https://fabriceclin02-glitch.github.io/clipia/';h['X-Title']='Clipia'}
+  if(id==='openrouter'){h['HTTP-Referer']='https://designexpert08-svg.github.io/Clipia/';h['X-Title']='Clipia'}
   const corps={messages:msgs,temperature:.7};if(modele)corps.model=modele;
   const url=m.base+(id==='libre'?'':'/chat/completions');
   for(let essai=0;;essai++){
