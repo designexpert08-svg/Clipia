@@ -65,6 +65,7 @@ import * as licence from './noyau/licence.js';
 import * as pontOC from './noyau/pont-openclaw.js';
 import * as distant from './noyau/acces-distant.js';
 import { creerVitrine } from './vitrine.js';
+import { creerGmailAppli } from './gmail-appli.js';
 import * as appareils from './noyau/appareils.js';
 import * as chatTel from './noyau/chat-telephone.js';
 import * as auditMod from './noyau/audit.js';
@@ -253,6 +254,7 @@ async function repondreMessage(texte, opts = {}, ctx = {}) {
 }
 
 const vitrine = creerVitrine({ dossier: DATA_DIR, urlPublique: () => env('PUBLIC_URL', '') });
+const gmailAppli = creerGmailAppli({ vault });
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
@@ -285,6 +287,7 @@ const server = http.createServer(async (req, res) => {
     if ((p === '/mcp' || p.startsWith('/api/telephone/')) && !distant.jetonValide(req.headers.authorization)) { res.writeHead(401, { 'content-type': 'application/json', 'www-authenticate': 'Bearer' }); return res.end(JSON.stringify({ erreur: 'Jeton manquant ou invalide.' })); }
   }
   if (p.startsWith('/api/telephone/vitrine/') && await vitrine.telephone(req, res, p, jbody, json)) return;
+  if (p.startsWith('/api/telephone/gmail/') && await gmailAppli(req, res, p, url, jbody, json)) return;
   if (RESEAU) {
     const ck = /(?:^|; )clipia_code=(\d+)/.exec(req.headers.cookie || '');
     const ok = (ck && ck[1] === CODE_ACCES) || req.headers.authorization === 'Bearer ' + CODE_ACCES

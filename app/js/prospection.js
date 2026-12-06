@@ -112,21 +112,44 @@ function mailHtml({p,texte,url,signature}){
 const mailTexte=({p,texte,url,signature})=>texte+(url?'\n\nDécouvrir la maquette : '+url:'\n\n(La maquette est jointe à ce message.)')+(signature?'\n\n'+signature:'')+'\n\n—\nVous recevez ce message car '+p.entreprise+' est référencée publiquement comme professionnel. Pour ne plus être contacté, répondez « STOP ».';
 /* Gmail : texte + HTML (+ maquette jointe si elle n'est pas en ligne) */
 const b64=s=>btoa(unescape(encodeURIComponent(s))).replace(/.{76}/g,'$&\r\n');
-Google.envoyerHtml=async(a,sujet,texte,html,piece)=>{
+function construireMime(a,sujet,texte,html,piece){
   const f='clipia'+idHex(),g='clipia'+idHex();
   let alt=`Content-Type: multipart/alternative; boundary="${g}"\r\n\r\n--${g}\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64(texte)}\r\n--${g}\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64(html)}\r\n--${g}--`;
   let mime=`To: ${a}\r\nSubject: =?UTF-8?B?${btoa(unescape(encodeURIComponent(sujet||'(sans objet)')))}?=\r\nMIME-Version: 1.0\r\n`;
   mime+=piece?`Content-Type: multipart/mixed; boundary="${f}"\r\n\r\n--${f}\r\n${alt}\r\n--${f}\r\nContent-Type: text/html; charset=UTF-8; name="${piece.nom}"\r\nContent-Disposition: attachment; filename="${piece.nom}"\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64(piece.html)}\r\n--${f}--`:alt;
+  return mime}
+Google.envoyerHtml=async(a,sujet,texte,html,piece)=>{const mime=construireMime(a,sujet,texte,html,piece);
   const r=await Google.api('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{method:'POST',body:{raw:btoa(mime).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}});
   return r&&r.threadId};
+/* Gmail par le serveur Clipia, avec un mot de passe d'application (ne se déconnecte jamais) */
+const srv=()=>{const b=(E.pc.url||'').trim().replace(/\/+$/,'');return b&&E.pc.jeton?b:''};
+async function appelSrv(chemin,opt={}){const b=srv();if(!b)throw new Error('Aucun serveur Clipia relié (Réglages → Mon PC).');
+  const r=await net(b+chemin,{method:opt.method||'GET',headers:{'content-type':'application/json',authorization:'Bearer '+E.pc.jeton},body:opt.body?JSON.stringify(opt.body):null,delai:opt.delai||60000});
+  let j={};try{j=JSON.parse(r.texte||'{}')}catch(e){}if(!r.ok)throw new Error(j.erreur||('Serveur Clipia : '+r.status));return j}
+const GMS=()=>M.lire('gmailServeur',{configure:false,adresse:''});
+async function majGmailServeur(){if(!srv())return GMS();try{const j=await appelSrv('/api/telephone/gmail/etat',{delai:12000});M.ecrire('gmailServeur',{configure:!!j.configure,adresse:j.adresse||''})}catch(e){}return GMS()}
+const Courrier={
+  mode:()=>srv()&&GMS().configure?'serveur':Google.connecte()?'google':'',
+  connecte(){return !!this.mode()},
+  adresse(){return this.mode()==='serveur'?GMS().adresse:Google.email()},
+  async envoyer(a,sujet,texte,html,piece){if(this.mode()==='serveur'){await appelSrv('/api/telephone/gmail/envoyer',{method:'POST',body:{a,mime:construireMime(a,sujet,texte,html,piece)},delai:90000});return null}return Google.envoyerHtml(a,sujet,texte,html,piece)},
+  async reponses(de,depuis){if(this.mode()==='serveur')return(await appelSrv('/api/telephone/gmail/chercher?n=3&de='+encodeURIComponent(de)+'&depuis='+depuis)).messages||[];return Google.courriels('from:'+de+' after:'+Math.floor(depuis/1000),3)}};
+window.Courrier=Courrier;majGmailServeur();
+/* Toute l'appli (lire mes mails, envoyer un mail…) passe aussi par le serveur quand il est relié */
+{const viaSrv=()=>!!(srv()&&GMS().configure),_co=Google.connecte,_em=Google.email,_env=Google.envoyer,_cour=Google.courriels;
+  Google.connecte=()=>viaSrv()||_co();Google.email=()=>viaSrv()?GMS().adresse:_em();
+  Google.envoyer=async(a,sujet,texte)=>{if(!viaSrv())return _env(a,sujet,texte);const enc=x=>btoa(unescape(encodeURIComponent(x)));
+    await appelSrv('/api/telephone/gmail/envoyer',{method:'POST',body:{a,mime:`To: ${a}\r\nSubject: =?UTF-8?B?${enc(sujet||'(sans objet)')}?=\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${enc(texte).replace(/.{76}/g,'$&\r\n')}`}})};
+  Google.courriels=async(q='',n=5)=>{if(!viaSrv())return _cour(q,n);const de=(/from:(\S+)/.exec(q)||[])[1]||'',ap=(/after:(\d+)/.exec(q)||[])[1];
+    return(await appelSrv('/api/telephone/gmail/chercher?n='+n+'&de='+encodeURIComponent(de)+'&depuis='+(ap?ap*1000:Date.now()-7*864e5))).messages||[]}}
 async function texteMaquette(p){if(!p.maquette)return null;const c=await BD.lire(p.maquette.cid);return c&&c.blob?await c.blob.text():null}
 async function expedier(p,e){
-  if(!Google.connecte())throw new Error('Gmail n\'est pas connecté (Réglages → Google).');
+  if(!Courrier.connecte())throw new Error('Gmail n\'est pas connecté : Dashboard → Réglages d\'envoi → Gmail.');
   const stop=STOP();if(stop.includes(norm(e.a)))throw new Error(e.a+' a demandé à ne plus être contacté.');
   const R=REG(),n=(T().prospects.flatMap(x=>x.envois||[]).filter(x=>x.statut==='envoye'&&jour(x.date)===jour(Date.now()))).length;
   if(n>=R.max)throw new Error('Limite de '+R.max+' envois par jour atteinte (protège ton adresse Gmail). Ça repartira demain.');
   const piece=!e.url&&p.maquette?{nom:'maquette-'+norm(p.entreprise).replace(/[^a-z0-9]+/g,'-')+'.html',html:await texteMaquette(p)}:null;
-  e.thread=await Google.envoyerHtml(e.a,e.sujet,mailTexte({p,texte:e.texte,url:e.url,signature:R.signature}),e.html,piece&&piece.html?piece:null);
+  e.thread=await Courrier.envoyer(e.a,e.sujet,mailTexte({p,texte:e.texte,url:e.url,signature:R.signature}),e.html,piece&&piece.html?piece:null);
   e.statut='envoye';e.date=Date.now()}
 OUTILS_SYS.envoyer_prospect=async(a,ctx)=>{
   const at=a.at||{},t=T(),p=trouverP(t,at),texte=(a.corps||'').trim(),to=(at.a||p&&p.email||'').trim();
@@ -153,9 +176,9 @@ async function suivre(){
   for(const p of t.prospects){if(!p.maquette)continue;const s=suivi&&suivi[p.maquette.vid];
     if(s){p.vues=s.vues;p.clics=s.clics;p.vuLe=s.derniere;p.vuPremier=s.premiere;(p.envois||[]).forEach(e=>{if(e.statut==='envoye'&&s.premiere&&new Date(s.premiere).getTime()>=e.date-60000){e.lu=e.lu||s.premiere}});
       if(s.vues&&p.statut==='envoye'){p.statut='ouvert';out.lus++}}}
-  if(Google.connecte()){const stop=new Set(STOP());
+  await majGmailServeur();if(Courrier.connecte()){const stop=new Set(STOP());
     for(const p of t.prospects){const e=(p.envois||[]).filter(x=>x.statut==='envoye').pop();if(!e||e.repondu)continue;
-      try{const l=await Google.courriels('from:'+e.a+' after:'+Math.floor(e.date/1000),3);if(l.length){e.repondu=Date.now();e.reponse=l[0].extrait;p.statut=/\bstop\b/i.test(l[0].extrait+' '+l[0].sujet)?'perdu':'repondu';if(p.statut==='perdu')stop.add(norm(e.a));out.rep++;p.notes.push({de:'Suivi',quand:auj(),texte:'Réponse reçue : '+l[0].extrait.slice(0,200)})}}catch(er){break}}
+      try{const l=await Courrier.reponses(e.a,e.date);if(l.length){e.repondu=Date.now();e.reponse=l[0].extrait;p.statut=/\bstop\b/i.test(l[0].extrait+' '+l[0].sujet)?'perdu':'repondu';if(p.statut==='perdu')stop.add(norm(e.a));out.rep++;p.notes.push({de:'Suivi',quand:auj(),texte:'Réponse reçue : '+l[0].extrait.slice(0,200)})}}catch(er){break}}
     M.ecrire('stopListe',[...stop])}
   const R=REG();for(const p of t.prospects){const e=(p.envois||[]).filter(x=>x.statut==='envoye').pop();if(e&&!e.repondu&&['envoye','ouvert'].includes(p.statut)&&Date.now()-e.date>R.delaiRelance*864e5)p.statut=p.vues?'a_rappeler':'a_relancer'}
   sauverT(t);majTout();return out}
@@ -271,7 +294,7 @@ const VUES={
     <label>Titre</label><input type="text" id="nmT" value="${strat?'Prospection agences de location — Reims':''}" placeholder="Ex. : Restaurants sans site à Lille">
     <label style="margin-top:10px;display:block">Confier à</label><select id="nmA">${SEL_AGENTS('leo')}</select>
     <label style="margin-top:10px;display:block">Consigne</label><textarea id="nmC" rows="9" placeholder="Ce que l'équipe doit faire…">${strat?esc(CONSIGNE_STRATEGIE):''}</textarea>
-    <p class="aide">${REG().validation?'🔒 Chaque mail attendra ta validation dans le Dashboard avant de partir.':'⚡ Envoi automatique activé (Réglages d\'envoi).'} ${Google.connecte()?'':'⚠ Gmail n\'est pas connecté : les mails resteront en attente.'}</p>
+    <p class="aide">${REG().validation?'🔒 Chaque mail attendra ta validation dans le Dashboard avant de partir.':'⚡ Envoi automatique activé (Réglages d\'envoi).'} ${Courrier.connecte()?'':'⚠ Gmail n\'est pas connecté : les mails resteront en attente.'}</p>
     <button class="btn p" id="nmGo" style="width:100%">🚀 Lancer la mission</button>`;
     $q('#nmGo',c).onclick=()=>{const cs=$q('#nmC',c).value.trim();if(!cs){toast('Écris une consigne.');return}const m=lancerMission({titre:$q('#nmT',c).value.trim()||cs,consigne:cs,agent:$q('#nmA',c).value});toast('Mission lancée 🚀');ECRAN.aller('mission',m.id)}},
   mission(c,id){const m=MISS().find(x=>x.id===id);if(!m){ECRAN.aller('dashboard');return}$q('#eqTitre').textContent=m.titre;
@@ -289,7 +312,15 @@ const VUES={
   dashboard(c){$q('#eqTitre').textContent='Dashboard';dessinerDash(c)},
   resultat(c,pid){const t=T(),p=t.prospects.find(x=>x.id===pid);if(!p){ECRAN.aller('dashboard');return}$q('#eqTitre').textContent=p.entreprise;dessinerRes(c,p)},
   reglages(c){$q('#eqTitre').textContent='Réglages d\'envoi';const R=REG();
-    c.innerHTML=`<div class="gr"><h3>Gmail</h3><p>${Google.connecte()?'✅ Connecté : '+esc(Google.email()):'⚠ Non connecté. Connecte-le dans Réglages → Google (il faut l\'autorisation d\'envoi).'}</p></div>
+    const G=GMS();
+    c.innerHTML=`<div class="gr"><h3>📧 Gmail</h3>${G.configure&&srv()?`<p>✅ Relié par le serveur Clipia : <b>${esc(G.adresse)}</b>. Les mails partent de ton adresse et les réponses sont lues, sans jamais te déconnecter.</p><button class="btn mini" id="gmOff">Délier Gmail</button>`:
+      `<p>Google n'accepte plus ton mot de passe habituel dans les applications. Il faut un <b>mot de passe d'application</b> (16 lettres) :</p>
+      <ol style="margin:6px 0 10px 18px;padding:0;font-size:13.5px;line-height:1.5"><li>Active la <b>validation en deux étapes</b> de ton compte Google (obligatoire).</li><li>Touche le bouton ci-dessous, donne un nom (ex. « Clipia ») et touche <b>Créer</b>.</li><li>Copie les 16 lettres affichées, reviens ici et colle-les dans la case.</li></ol>
+      <button class="btn mini" id="gmLien">🔑 Créer mon mot de passe d'application</button>
+      ${srv()?`<label style="margin-top:10px;display:block">Ton adresse Gmail</label><input type="text" id="gmA" value="${esc(G.adresse||Google.email()||'')}" placeholder="prenom.nom@gmail.com" autocomplete="off">
+      <label style="margin-top:8px;display:block">Mot de passe d'application</label><input type="password" id="gmP" placeholder="xxxx xxxx xxxx xxxx" autocomplete="off">
+      <button class="btn p" id="gmOk" style="width:100%;margin-top:8px">Tester et enregistrer</button><p class="aide" id="gmMsg">Il est rangé chiffré sur ton serveur Clipia, jamais sur le téléphone.</p>`:'<p class="aide" style="color:var(--alerte)">Relie d\'abord ton serveur Clipia (Réglages → Mon PC) : c\'est lui qui envoie et lit les mails.</p>'}
+      ${Google.connecte()?`<p class="aide">En attendant, la connexion Google (${esc(Google.email())}) est utilisée.</p>`:''}`}</div>
     <div class="gr"><h3>Mise en ligne des maquettes</h3><p>${E.pc.url&&E.pc.jeton?'✅ Serveur Clipia relié : '+esc(E.pc.url)+'. Chaque maquette a son lien, et on voit quand le client l\'ouvre.':'⚠ Aucun serveur relié (Réglages → Mon PC). Les maquettes partiront en pièce jointe et on ne saura pas si elles ont été ouvertes.'}</p></div>
     <label>Signature des mails</label><textarea id="rgS" rows="3" placeholder="Prénom Nom — Société&#10;06 00 00 00 00 — site.fr">${esc(R.signature)}</textarea>
     <label style="display:flex;gap:10px;align-items:center;margin:12px 0"><input type="checkbox" id="rgV" ${R.validation?'checked':''} style="width:auto"> Je valide chaque mail avant l'envoi (conseillé)</label>
@@ -298,6 +329,12 @@ const VUES={
     <label style="margin-top:10px;display:block">Clé Pexels (vraies photos et vidéos gratuites, facultatif)</label><input type="password" id="rgP" value="${esc(R.pexels)}" placeholder="Clé gratuite sur pexels.com/api" autocomplete="off">
     <p class="aide">Prospection entre professionnels uniquement : chaque mail contient automatiquement la possibilité de refuser (« STOP »), et ceux qui refusent ne sont plus jamais contactés.</p>
     <button class="btn p" id="rgOk" style="width:100%">Enregistrer</button>`;
+    const gl=$q('#gmLien',c);if(gl)gl.onclick=()=>ouvrirLien('https://myaccount.google.com/apppasswords');
+    const gf=$q('#gmOff',c);if(gf)gf.onclick=async()=>{try{await appelSrv('/api/telephone/gmail/config',{method:'DELETE'})}catch(e){}M.ecrire('gmailServeur',{configure:false,adresse:''});ECRAN.rafraichir()};
+    const go=$q('#gmOk',c);if(go)go.onclick=async()=>{const m=$q('#gmMsg',c);go.disabled=true;go.textContent='Test en cours…';
+      try{const j=await appelSrv('/api/telephone/gmail/config',{method:'POST',body:{adresse:$q('#gmA',c).value.trim(),motDePasse:$q('#gmP',c).value}});M.ecrire('gmailServeur',{configure:true,adresse:j.adresse});toast('✅ Gmail relié : '+esc(j.adresse));ECRAN.rafraichir()}
+      catch(e){m.style.color='var(--alerte)';m.textContent=e.message;go.disabled=false;go.textContent='Tester et enregistrer'}};
+    majGmailServeur().then(g=>{if(ECRAN.vue==='reglages'&&g.configure!==G.configure)ECRAN.rafraichir()});
     $q('#rgOk',c).onclick=()=>{M.ecrire('envoiReglages',{signature:$q('#rgS',c).value.trim(),validation:$q('#rgV',c).checked,max:Math.max(1,+$q('#rgN',c).value||30),delaiRelance:Math.max(1,+$q('#rgR',c).value||4),pexels:$q('#rgP',c).value.trim()});toast('Réglages enregistrés.');ECRAN.aller('dashboard')}}};
 
 /* --- Dashboard --- */
