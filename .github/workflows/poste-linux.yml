@@ -1,0 +1,41 @@
+# Vérifie la machine Linux des agents : construction (version légère) puis essai réel
+# du navigateur, des commandes, de la capture et de l'écran en direct.
+name: Machine Linux des agents
+on:
+  pull_request:
+    paths: ['source/postes-linux/**', '.github/workflows/poste-linux.yml']
+  push:
+    branches: [main]
+    paths: ['source/postes-linux/**']
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire (sans les gros logiciels de création)
+        run: docker build -t clipia-poste --build-arg CREATION="inkscape" source/postes-linux
+      - name: Démarrer une machine
+        run: |
+          docker run -d --name poste -p 8100:8100 -e POSTE_JETON=essai-ci -e POSTE_NOM=Essai --shm-size 1g \
+            --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID --cap-add KILL clipia-poste
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8100/sante && break; sleep 2; done
+      - name: Essayer les actions
+        run: |
+          set -e
+          f() { curl -fsS -H 'Authorization: Bearer essai-ci' -X POST http://127.0.0.1:8100/do -d "$1"; echo; }
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8100/do -d '{"action":"ls"}')" = 401
+          f '{"action":"shell","cmd":"whoami && inkscape --version"}' | tee r1 ; grep -q agent r1
+          f '{"action":"write","path":"essai/a.txt","content":"bonjour"}'
+          f '{"action":"read","path":"../../etc/shadow"}' | tee r2 ; grep -q "hors de l" r2
+          f '{"action":"goto","url":"https://example.com"}' | tee r3 ; grep -q "Example Domain" r3
+          f '{"action":"capture"}' | tee r4 ; grep -q "captures/" r4
+          f '{"action":"installer","paquets":"cowsay"}' | tee r5 ; grep -q "Installé" r5
+          curl -s --max-time 6 "http://127.0.0.1:8100/flux?t=essai-ci" -o flux.bin || true
+          test "$(wc -c < flux.bin)" -gt 5000
+          curl -fs "http://127.0.0.1:8100/view?t=essai-ci" | grep -q "Machine de Essai"
+      - name: Journal en cas d'échec
+        if: failure()
+        run: docker logs poste | tail -100

@@ -22,6 +22,25 @@ x-bac: &bac
   pids_limit: 256
   cpus: 1.0
 
+# Machines Linux des agents (bureau, navigateur, Blender, Inkscape, FreeCAD, LibreOffice, Kdenlive…),
+# chacune avec son écran visible en direct depuis le téléphone (bouton 🖥 de la liste des agents).
+# Elles ne démarrent qu'avec le profil « postes » :  docker compose -f docker-compose.aws.yml --profile postes up -d
+#   • réseau « postes » : accès à internet pour naviguer, AUCUN accès aux données de Clipia ni aux autres machines internes ;
+#   • utilisateur « agent » non root ; il peut installer des logiciels Debian via « installer-logiciel » (seul droit sudo) ;
+#   • chacune a son jeton (POSTE_JETON_<AGENT> dans .env) et son disque (/opt/clipia-postes/<agent>).
+x-poste: &poste
+  build: ../../postes-linux
+  image: clipia-poste
+  restart: unless-stopped
+  profiles: [postes]
+  networks: [postes]
+  cap_drop: [ALL]
+  cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, KILL]   # le minimum pour installer des paquets
+  shm_size: 1g
+  mem_limit: 2g
+  pids_limit: 1024
+  cpus: 1.5
+
 services:
   clipia:
     build: ../..
@@ -79,11 +98,84 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-donnees:/data
-    networks: [web]
+    networks: [web, postes]
     depends_on: [clipia]
+
+  poste-clipia:
+    <<: *poste
+    container_name: poste-clipia
+    environment: { POSTE_AGENT: clipia, POSTE_NOM: "Clipia", POSTE_JETON: "${POSTE_JETON_CLIPIA:?}" }
+    volumes: ["/opt/clipia-postes/clipia:/home/agent"]
+
+  poste-leo:
+    <<: *poste
+    container_name: poste-leo
+    environment: { POSTE_AGENT: leo, POSTE_NOM: "Léo", POSTE_JETON: "${POSTE_JETON_LEO:?}" }
+    volumes: ["/opt/clipia-postes/leo:/home/agent"]
+
+  poste-filou:
+    <<: *poste
+    container_name: poste-filou
+    environment: { POSTE_AGENT: filou, POSTE_NOM: "Filou", POSTE_JETON: "${POSTE_JETON_FILOU:?}" }
+    volumes: ["/opt/clipia-postes/filou:/home/agent"]
+
+  poste-hulotte:
+    <<: *poste
+    container_name: poste-hulotte
+    environment: { POSTE_AGENT: hulotte, POSTE_NOM: "Hulotte", POSTE_JETON: "${POSTE_JETON_HULOTTE:?}" }
+    volumes: ["/opt/clipia-postes/hulotte:/home/agent"]
+
+  poste-mimi:
+    <<: *poste
+    container_name: poste-mimi
+    environment: { POSTE_AGENT: mimi, POSTE_NOM: "Mimi", POSTE_JETON: "${POSTE_JETON_MIMI:?}" }
+    volumes: ["/opt/clipia-postes/mimi:/home/agent"]
+
+  poste-bricole:
+    <<: *poste
+    container_name: poste-bricole
+    environment: { POSTE_AGENT: bricole, POSTE_NOM: "Bricole", POSTE_JETON: "${POSTE_JETON_BRICOLE:?}" }
+    volumes: ["/opt/clipia-postes/bricole:/home/agent"]
+
+  poste-pixel:
+    <<: *poste
+    container_name: poste-pixel
+    environment: { POSTE_AGENT: pixel, POSTE_NOM: "Pixel", POSTE_JETON: "${POSTE_JETON_PIXEL:?}" }
+    volumes: ["/opt/clipia-postes/pixel:/home/agent"]
+
+  poste-turbo:
+    <<: *poste
+    container_name: poste-turbo
+    environment: { POSTE_AGENT: turbo, POSTE_NOM: "Turbo", POSTE_JETON: "${POSTE_JETON_TURBO:?}" }
+    volumes: ["/opt/clipia-postes/turbo:/home/agent"]
+
+  poste-plume:
+    <<: *poste
+    container_name: poste-plume
+    environment: { POSTE_AGENT: plume, POSTE_NOM: "Plume", POSTE_JETON: "${POSTE_JETON_PLUME:?}" }
+    volumes: ["/opt/clipia-postes/plume:/home/agent"]
+
+  poste-caramel:
+    <<: *poste
+    container_name: poste-caramel
+    environment: { POSTE_AGENT: caramel, POSTE_NOM: "Caramel", POSTE_JETON: "${POSTE_JETON_CARAMEL:?}" }
+    volumes: ["/opt/clipia-postes/caramel:/home/agent"]
+
+  poste-pompon:
+    <<: *poste
+    container_name: poste-pompon
+    environment: { POSTE_AGENT: pompon, POSTE_NOM: "Pompon", POSTE_JETON: "${POSTE_JETON_POMPON:?}" }
+    volumes: ["/opt/clipia-postes/pompon:/home/agent"]
+
+  poste-zen:
+    <<: *poste
+    container_name: poste-zen
+    environment: { POSTE_AGENT: zen, POSTE_NOM: "Zen", POSTE_JETON: "${POSTE_JETON_ZEN:?}" }
+    volumes: ["/opt/clipia-postes/zen:/home/agent"]
 
 networks:
   web: {}
+  postes: {}              # machines des agents : internet oui, données de Clipia non
   agents:
     internal: true             # pas de passerelle vers internet
 

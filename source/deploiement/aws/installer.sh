@@ -77,6 +77,13 @@ FIN
 fi
 # Jeton partagé orchestrateur ↔ machines des agents (ajouté aux installations existantes).
 grep -q '^CLIPIA_BAC_JETON=' /opt/clipia-config/.env || echo "CLIPIA_BAC_JETON=$(openssl rand -hex 32)" >> /opt/clipia-config/.env
+# Une machine Linux par agent : un jeton chacun et un disque chacun (utilisateur 1000 dans le conteneur).
+POSTES="clipia leo filou hulotte mimi bricole pixel turbo plume caramel pompon zen"
+for A in $POSTES; do
+  V="POSTE_JETON_$(echo "$A" | tr '[:lower:]' '[:upper:]')"
+  grep -q "^$V=" /opt/clipia-config/.env || echo "$V=$(openssl rand -hex 24)" >> /opt/clipia-config/.env
+  mkdir -p "/opt/clipia-postes/$A" && chown 1000:1000 "/opt/clipia-postes/$A"
+done
 sed -i "s|^CLIPIA_DOMAINE=.*|CLIPIA_DOMAINE=$DOMAINE|; s|^PUBLIC_URL=.*|PUBLIC_URL=https://$DOMAINE|" /opt/clipia-config/.env
 ln -sf /opt/clipia-config/.env "$ENVF"
 CODE=$(grep '^CLIPIA_CODE=' /opt/clipia-config/.env | cut -d= -f2)
@@ -85,6 +92,14 @@ CODE=$(grep '^CLIPIA_CODE=' /opt/clipia-config/.env | cut -d= -f2)
 dire "Construction et démarrage (2 à 5 minutes)…"
 cd "$ICI_AWS"
 docker compose -f docker-compose.aws.yml up -d --build
+# Machines Linux des agents : seulement si demandé (CLIPIA_POSTES=1), car elles demandent de la mémoire.
+if grep -q '^CLIPIA_POSTES=1' /opt/clipia-config/.env; then
+  dire "Machines Linux des agents (la première fois : 15 à 30 minutes)…"
+  docker compose -f docker-compose.aws.yml --profile postes up -d --build
+  { echo "Adresse à coller dans l'appli (Agents → 🖥 → réglages) : https://$DOMAINE/postes/{agent}"; echo "Jetons (une ligne par agent) :";
+    for A in $POSTES; do echo "$A=$(grep "^POSTE_JETON_$(echo "$A" | tr '[:lower:]' '[:upper:]')=" /opt/clipia-config/.env | cut -d= -f2)"; done; } > /opt/clipia-postes/jetons.txt
+  chmod 600 /opt/clipia-postes/jetons.txt
+fi
 
 # 6. Au prochain démarrage de la machine (après un arrêt), l'adresse IP change :
 #    ce service relance ce script, qui met l'adresse à jour et l'écrit dans le journal système.
