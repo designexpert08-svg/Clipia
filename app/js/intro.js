@@ -65,6 +65,9 @@ window.ClipiaSphere={dessiner,logo,titre,fond};
 /* ── présentation à l'ouverture ───────────────────────────────────────── */
 const etat=()=>{try{return E}catch(e){return null}};
 const PHRASE="Bonjour, je suis Clipia, ton assistant personnel. Je suis là pour t'aider à créer toutes tes idées.";
+/* voix de l'intro, dans l'ordre : la voix naturelle choisie (gardée en mémoire), puis le fichier
+   enregistré avec une voix IA (sons/intro.mp3, voir le workflow « Voix de l'intro »), puis la voix du téléphone */
+const SON='sons/intro.mp3';
 const MORCEAUX=["Bonjour, je suis Clipia,","ton assistant personnel.","Je suis là pour t'aider","à créer toutes tes idées."],PAS=1.55;
 /* battement de cœur : « poum-poum » toutes les 0,85 s */
 const battement=s=>{const p=(s%.85)/.85;return Math.exp(-Math.pow((p-.08)/.05,2))+.6*Math.exp(-Math.pow((p-.3)/.05,2))};
@@ -77,7 +80,7 @@ function intro(force){
   d.innerHTML='<canvas style="position:absolute;inset:0;width:100%;height:100%"></canvas><div id="introSous" style="position:absolute;left:24px;right:24px;text-align:center;color:#eef0ff;font:500 clamp(17px,4.6vw,24px)/1.45 system-ui,sans-serif;min-height:3em"></div><div id="introAide" style="position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 26px);text-align:center;color:#a9afd6;letter-spacing:3px;font:400 14px system-ui,sans-serif">Touchez pour passer</div>';
   document.body.appendChild(d);
   const cv=d.querySelector('canvas'),c=cv.getContext('2d'),sous=d.querySelector('#introSous'),aide=d.querySelector('#introAide');
-  let W=0,H=0,dpr=1,fini=false,debut=performance.now(),parleDepuis=0,aParle=false,niv=0,dern=0;
+  let W=0,H=0,dpr=1,fini=false,debut=performance.now(),parleDepuis=0,aParle=false,niv=0,dern=0,audio=null,enAttente=false;
   const taille=()=>{dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr};taille();addEventListener('resize',taille);
   /* bulles qui flottent dans tous les sens ; certaines passent devant la sphère */
   const BUL=Array.from({length:34},()=>{const a=Math.random()*TAU,v=.006+Math.random()*.018;return{x:Math.random(),y:Math.random(),vx:Math.cos(a)*v,vy:Math.sin(a)*v-.006,r:.01+Math.pow(Math.random(),2)*.05,z:Math.random(),p:Math.random()*TAU}});
@@ -85,12 +88,13 @@ function intro(force){
     c.save();c.globalAlpha=.55+.45*b.z;const g=c.createRadialGradient(x-r*.35,y-r*.4,r*.05,x,y,r);g.addColorStop(0,'rgba(150,140,230,.55)');g.addColorStop(.6,'rgba(55,50,130,.35)');g.addColorStop(1,'rgba(30,28,85,.25)');
     c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();c.strokeStyle='rgba(150,140,240,.35)';c.lineWidth=1;c.stroke();c.restore()}
   function bouger(dt){for(const b of BUL){b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.x<-.12)b.x=1.12;if(b.x>1.12)b.x=-.12;if(b.y<-.12)b.y=1.12;if(b.y>1.12)b.y=-.12}}
-  const parleMaintenant=()=>{try{if(window.speechSynthesis&&speechSynthesis.speaking)return true}catch(e){}return !!(etat()&&etat().parle)};
+  const audioJoue=()=>!!(audio&&!audio.paused&&!audio.ended);
+  const parleMaintenant=()=>{if(audioJoue())return true;try{if(window.speechSynthesis&&speechSynthesis.speaking)return true}catch(e){}return !!(etat()&&etat().parle)};
   const boucle=now=>{if(fini)return;const t=(now-debut)/1000,dt=Math.min(.05,(now-(dern||now))/1000);dern=now;bouger(dt);
     c.setTransform(dpr,0,0,dpr,0,0);fond(c,W,H);
     const R=Math.min(W*.42,H*.24),cy=H*.40,app=lisse(t/1.6);
     let s=-1;if(parleDepuis)s=(now-parleDepuis)/1000;
-    const enParole=parleMaintenant()||(s>=0&&s<MORCEAUX.length*PAS);niv+=((enParole?1:0)-niv)*.08;
+    const enParole=audio?audioJoue():(parleMaintenant()||(s>=0&&s<MORCEAUX.length*PAS));niv+=((enParole?1:0)-niv)*.08;
     const bat=niv*battement(Math.max(0,s));
     BUL.filter(b=>b.z<.7).forEach(b=>bulle(b,t));
     c.globalAlpha=app;dessiner(c,W/2,cy,R*(.7+.3*app)*(1+bat*.035),t,{angle:t*.3,bat});
@@ -98,17 +102,24 @@ function intro(force){
     BUL.filter(b=>b.z>=.7).forEach(b=>bulle(b,t));
     sous.style.top=(cy+R*1.62)+'px';
     // sous-titres au rythme de la voix
-    if(s>=0){const i=Math.min(MORCEAUX.length-1,Math.floor(s/PAS));
+    if(s>=0){const i=Math.min(MORCEAUX.length-1,audio&&audio.duration?Math.floor(audio.currentTime/audio.duration*MORCEAUX.length):Math.floor(s/PAS));
       const txt=MORCEAUX.slice(0,i+1).join(' ').replace(/^(.*?[.]) /,'');if(sous.textContent!==txt)sous.textContent=txt;
-      if(s>MORCEAUX.length*PAS+1.6&&!parleMaintenant())fermer()}
+      if(audio?(audio.ended&&s>2):(s>MORCEAUX.length*PAS+1.6&&!parleMaintenant()))fermer()}
     requestAnimationFrame(boucle)};
   requestAnimationFrame(boucle);
+  function voixTelephone(){parleDepuis=performance.now();try{if(typeof parler==='function')parler(PHRASE,{force:true});else if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(PHRASE);u.lang='fr-FR';speechSynthesis.speak(u)}}catch(e){}}
   function dire(){if(aParle)return;aParle=true;parleDepuis=performance.now();
-    try{if(etat()&&etat().voixActive===false)return;if(typeof parler==='function')parler(PHRASE,{force:true});else if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(PHRASE);u.lang='fr-FR';speechSynthesis.speak(u)}}catch(e){}}
-  function fermer(){if(fini)return;fini=true;try{if(typeof stopParole==='function')stopParole();else if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}
+    if(etat()&&etat().voixActive===false)return;
+    let repli=false;const versTel=()=>{if(repli||fini)return;repli=true;audio=null;voixTelephone()};
+    const jouer=src=>{const a=new Audio(src);enAttente=true;a.onerror=()=>{enAttente=false;versTel()};
+      a.play().then(()=>{enAttente=false;if(repli||fini){a.pause();return}audio=a;parleDepuis=performance.now()}).catch(e=>{enAttente=false;
+        if(e&&e.name==='NotAllowedError'&&!repli){repli=true;aParle=false;parleDepuis=0;sous.textContent='';aide.textContent='Touchez pour m\u2019écouter'}else versTel()})};
+    const ia=window.VoixIA&&VoixIA.pret()?Promise.race([VoixIA.voixIntro(PHRASE),new Promise(r=>setTimeout(()=>r(null),6000))]).catch(()=>null):Promise.resolve(null);
+    enAttente=true;ia.then(b=>{enAttente=false;if(fini||repli)return;jouer(b?URL.createObjectURL(b):SON)})}
+  function fermer(){if(fini)return;fini=true;try{if(audio)audio.pause()}catch(e){}try{if(typeof stopParole==='function')stopParole();else if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}
     d.style.opacity='0';setTimeout(()=>d.remove(),750)}
   // elle se présente une fois apparue ; dans un navigateur la voix peut demander un premier toucher
-  setTimeout(()=>{dire();setTimeout(()=>{if(!fini&&!parleMaintenant()&&!(etat()&&etat().voixActive===false)&&!window.ClipiaAndroid){aParle=false;parleDepuis=0;sous.textContent='';aide.textContent='Touchez pour m’écouter'}},1500)},1800);
+  setTimeout(()=>{dire();setTimeout(()=>{if(!fini&&!enAttente&&!audio&&!parleMaintenant()&&!(etat()&&etat().voixActive===false)&&!window.ClipiaAndroid){aParle=false;parleDepuis=0;sous.textContent='';aide.textContent='Touchez pour m’écouter'}},1500)},1800);
   d.addEventListener('click',()=>{if(!aParle&&aide.textContent!=='Touchez pour passer'){aide.textContent='Touchez pour passer';dire();return}fermer()});
   setTimeout(fermer,22000);
 }

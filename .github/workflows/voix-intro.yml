@@ -1,0 +1,55 @@
+# Enregistre une fois la voix de l'intro avec une voix IA naturelle (Google Gemini 3.8),
+# puis met le fichier dans l'appli (app/sons/intro.mp3 et app-plus/sons/intro.mp3) et republie le site.
+# Il faut le secret GEMINI_API_KEY : Settings → Secrets and variables → Actions → New repository secret.
+name: Voix de l'intro
+on:
+  workflow_dispatch:
+    inputs:
+      voix:
+        description: "Voix Gemini (femme : Sulafat, Kore, Leda, Achernar… homme : Achird, Puck, Charon, Algieba…)"
+        default: Sulafat
+      style:
+        description: "Façon de parler"
+        default: "warm, natural and friendly, like a close friend, with a smile and a little wonder in the voice"
+      texte:
+        description: "Texte de l'intro"
+        default: "Bonjour, je suis Clipia, ton assistant personnel. Je suis là pour t'aider à créer toutes tes idées."
+permissions:
+  contents: write
+  actions: write
+jobs:
+  enregistrer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Générer la voix
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          VOIX: ${{ inputs.voix }}
+          STYLE: ${{ inputs.style }}
+          TEXTE: ${{ inputs.texte }}
+        run: |
+          test -n "$GEMINI_API_KEY" || { echo "::error::Ajoute d'abord le secret GEMINI_API_KEY"; exit 1; }
+          jq -n --arg t "$TEXTE" --arg s "$STYLE. Speak in French with natural human intonation." --arg v "$VOIX" \
+            '{contents:[{role:"user",parts:[{text:$t,speech_metadata:{style:$s}}]}],generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{voice:$v}}}}' > req.json
+          curl -sS -X POST "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent" \
+            -H "x-goog-api-key: $GEMINI_API_KEY" -H "Content-Type: application/json" -d @req.json -o rep.json
+          jq -e '.candidates[0].content.parts[0].inlineData.data' rep.json > /dev/null || { jq '.error // .' rep.json; exit 1; }
+          jq -r '.candidates[0].content.parts[0].inlineData.data' rep.json | base64 --decode > voix.bin
+          if head -c 4 voix.bin | grep -q RIFF; then IN="-i voix.bin"; else IN="-f s16le -ar 24000 -ac 1 -i voix.bin"; fi
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          mkdir -p app/sons app-plus/sons
+          ffmpeg -loglevel error -y $IN -af "loudnorm=I=-16:TP=-1.5" -c:a libmp3lame -b:a 96k app/sons/intro.mp3
+          cp app/sons/intro.mp3 app-plus/sons/intro.mp3
+          ls -la app/sons
+      - name: Mettre dans l'appli et republier
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VOIX: ${{ inputs.voix }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/sons/intro.mp3 app-plus/sons/intro.mp3
+          git commit -m "Voix de l'intro enregistrée (Gemini, voix $VOIX)" || { echo "Aucun changement"; exit 0; }
+          git push
+          gh workflow run pages.yml --ref "${GITHUB_REF_NAME}"

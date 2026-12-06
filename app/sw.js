@@ -13,6 +13,7 @@ const COQUILLE = [
   './js/media.js',
   './js/agent.js',
   './js/ui.js',
+  './js/voix.js',
   './js/intro.js',
   './js/systeme.js',
   './js/social.js',
