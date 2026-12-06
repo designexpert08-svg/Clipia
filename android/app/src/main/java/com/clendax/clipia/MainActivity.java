@@ -79,7 +79,55 @@ import java.util.Set;
 public class MainActivity extends AppCompatActivity {
 
     private static final String HOTE = "fabriceclin02-glitch.github.io";
-    private static final String ACCUEIL = "https://" + HOTE + "/clipia/app/?source=android";
+    private static final String CHEMIN = "/clipia/";                     // seul ce dossier du site a droit au pont
+    private static final String ACCUEIL = "https://" + HOTE + CHEMIN + "app/?source=android";
+    private static final int VERSION_PONT = 2;
+    private static final String VERSION_APPLI = "10.2.0";
+
+    // Cle de session : donnee UNIQUEMENT au cadre principal de notre page (evaluateJavascript ne
+    // s'execute que dans ce cadre). Les iframes, meme sandbox, voient l'objet ClipiaAndroid mais pas
+    // cette cle : elles ne peuvent donc appeler aucune fonction sensible (SMS, contacts, reseau...).
+    private final String cleSession = nouvelleCle();
+    private volatile String urlCourante = "";
+
+    private static String nouvelleCle() {
+        byte[] b = new byte[32];
+        new java.security.SecureRandom().nextBytes(b);
+        StringBuilder sb = new StringBuilder();
+        for (byte x : b) sb.append(String.format("%02x", x));
+        return sb.toString();
+    }
+
+    private static boolean estNotreSite(Uri u) {
+        if (u == null) return false;
+        String p = u.getPath() == null ? "" : u.getPath();
+        return "https".equals(u.getScheme()) && HOTE.equals(u.getHost()) && p.startsWith(CHEMIN) && !p.contains("..");
+    }
+
+    /** Vrai seulement si l'appel vient de notre page (cle de session) et que la page affichee est bien la notre. */
+    private boolean autorise(String cle) {
+        if (cle == null || !estNotreSite(Uri.parse(urlCourante))) return false;
+        return java.security.MessageDigest.isEqual(cle.getBytes(StandardCharsets.UTF_8), cleSession.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Boite de dialogue Android bloquante (appelee depuis le fil du pont, jamais depuis le fil principal). */
+    private boolean confirmerNatif(final String titre, final String message, final String bouton) {
+        if (Looper.myLooper() == Looper.getMainLooper()) return false;
+        final java.util.concurrent.CountDownLatch fin = new java.util.concurrent.CountDownLatch(1);
+        final boolean[] ok = { false };
+        principal.post(() -> {
+            try {
+                new android.app.AlertDialog.Builder(MainActivity.this)
+                    .setTitle(titre).setMessage(message).setCancelable(true)
+                    .setPositiveButton(bouton, (d, w) -> { ok[0] = true; })
+                    .setNegativeButton("Annuler", (d, w) -> { ok[0] = false; })
+                    .setOnDismissListener(d -> fin.countDown())
+                    .show();
+            } catch (Exception e) { fin.countDown(); }
+        });
+        try { fin.await(120, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignore) {}
+        return ok[0];
+    }
     private static final int DEMANDE_MICRO = 4201;
     private static final int DEMANDE_PERM = 4202;
     private boolean assistEnAttente = false;
@@ -156,7 +204,7 @@ public class MainActivity extends AppCompatActivity {
         s.setBuiltInZoomControls(false);
         s.setTextZoom(100);
         uaWeb = s.getUserAgentString();
-        s.setUserAgentString(uaWeb + " ClipiaAndroid/8.6.0");
+        s.setUserAgentString(uaWeb + " ClipiaAndroid/" + VERSION_APPLI);
 
         vue.setBackgroundColor(0xFF080A1C);
         WebView.setWebContentsDebuggingEnabled(false);
@@ -165,13 +213,24 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) {
                 Uri u = r.getUrl();
-                if (HOTE.equals(u.getHost())) return false;     // notre site : on reste dedans
+                if (estNotreSite(u)) return false;               // notre site (dossier /clipia/ seulement) : on reste dedans
                 ouvrirDehors(u);                                 // le reste : navigateur du telephone
                 return true;
             }
 
             @Override
+            public void onPageStarted(WebView w, String url, android.graphics.Bitmap icone) {
+                urlCourante = url == null ? "" : url;
+            }
+
+            @Override
+            public void doUpdateVisitedHistory(WebView w, String url, boolean recharge) {
+                urlCourante = url == null ? "" : url;
+            }
+
+            @Override
             public void onPageFinished(WebView w, String url) {
+                urlCourante = url == null ? "" : url;
                 injecterPont();
                 if (assistEnAttente) { assistEnAttente = false; versJs("setTimeout(function(){window.__clipiaAssist&&window.__clipiaAssist()},600)"); }
             }
@@ -270,6 +329,8 @@ public class MainActivity extends AppCompatActivity {
 
     /** Previent la page qu'elle tourne dans l'application Android. */
     private void injecterPont() {
+        // La cle n'est donnee qu'a notre page ; evaluateJavascript ne touche que le cadre principal.
+        if (estNotreSite(Uri.parse(urlCourante))) versJs("window.__clipiaCle=" + texteJs(cleSession) + ";");
         versJs("window.dispatchEvent(new Event('clipia-android-pret'))");
     }
 
@@ -514,13 +575,17 @@ public class MainActivity extends AppCompatActivity {
         public String pairEnAttente() { String f = pairFrag; pairFrag = null; return f == null ? "" : f; }
 
         @JavascriptInterface
-        public String version() { return "8.6.0"; }
+        public String version() { return VERSION_APPLI; }
+
+        @JavascriptInterface
+        public int pont() { return VERSION_PONT; }
 
         @JavascriptInterface
         public boolean voixNative() { return true; }
 
         @JavascriptInterface
-        public void ecouter() { principal.post(MainActivity.this::demarrerEcouteInterne); }
+        public void ecouter(final String cle) {
+            if (!autorise(cle)) return; principal.post(MainActivity.this::demarrerEcouteInterne); }
 
         @JavascriptInterface
         public void stopEcoute() { principal.post(MainActivity.this::arreterEcouteInterne); }
@@ -589,7 +654,8 @@ public class MainActivity extends AppCompatActivity {
 
         /** Appel vers Clipia sur le PC de la personne (adresse locale en http possible). Reponse rendue a la page par __clipiaPC(id, ok, texte). */
         @JavascriptInterface
-        public void requetePC(final String id, final String url, final String jeton, final String corps) {
+        public void requetePC(final String cle, final String id, final String url, final String jeton, final String corps) {
+            if (!autorise(cle)) return;
             new Thread(() -> {
                 boolean ok = false; String texte;
                 HttpURLConnection c = null;
@@ -626,7 +692,8 @@ public class MainActivity extends AppCompatActivity {
 
         /** Requete HTTP native (sans restriction CORS). Reponse : __clipiaHttp(id, ok, statut, mime, donnees) ; donnees en base64 si mode = "binaire". */
         @JavascriptInterface
-        public void http(final String id, final String methode, final String url, final String entetes, final String corpsB64, final String mode) {
+        public void http(final String cle, final String id, final String methode, final String url, final String entetes, final String corpsB64, final String mode) {
+            if (!autorise(cle)) return;
             new Thread(() -> {
                 boolean ok = false; int code = 0; String mime = ""; String data = "";
                 HttpURLConnection c = null;
@@ -671,7 +738,8 @@ public class MainActivity extends AppCompatActivity {
 
         /** Enregistrement d'un fichier dans Telechargements/Clipia, par morceaux base64. */
         @JavascriptInterface
-        public boolean ecrireDebut(final String nom, final String mime) {
+        public boolean ecrireDebut(final String cle, final String nom, final String mime) {
+            if (!autorise(cle)) return false;
             try {
                 fermerFlux();
                 fluxNom = nom; fluxMime = mime; fluxUri = null;
@@ -693,12 +761,14 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
-        public boolean ecrireMorceau(final String b64) {
+        public boolean ecrireMorceau(final String cle, final String b64) {
+            if (!autorise(cle)) return false;
             try { flux.write(Base64.decode(b64, Base64.DEFAULT)); return true; } catch (Exception e) { return false; }
         }
 
         @JavascriptInterface
-        public String ecrireFin() {
+        public String ecrireFin(final String cle) {
+            if (!autorise(cle)) return "{\"ok\":false}";
             JSONObject o = new JSONObject();
             try {
                 fermerFlux();
@@ -711,7 +781,8 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
-        public void ouvrirFichier(final String id) {
+        public void ouvrirFichier(final String cle, final String id) {
+            if (!autorise(cle)) return;
             principal.post(() -> {
                 Uri u = fichiers.get(id); if (u == null) return;
                 try {
@@ -722,7 +793,8 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
-        public void partagerFichier(final String id) {
+        public void partagerFichier(final String cle, final String id) {
+            if (!autorise(cle)) return;
             principal.post(() -> {
                 Uri u = fichiers.get(id); if (u == null) return;
                 try {
@@ -740,13 +812,15 @@ public class MainActivity extends AppCompatActivity {
 
         /** Demande une permission (contacts, sms). Reponse : __clipiaPerm(ok). */
         @JavascriptInterface
-        public void demanderPermission(final String nom) {
+        public void demanderPermission(final String cle, final String nom) {
+            if (!autorise(cle)) return;
             principal.post(() -> ActivityCompat.requestPermissions(MainActivity.this, new String[]{permDe(nom)}, DEMANDE_PERM));
         }
 
         /** Cherche dans les contacts : [{nom, numero}] (5 resultats maximum). */
         @JavascriptInterface
-        public String contacts(final String requete) {
+        public String contacts(final String cle, final String requete) {
+            if (!autorise(cle)) return "{\"permission\":false,\"refuse\":true}";
             JSONArray out = new JSONArray();
             if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return "{\"permission\":false}";
             Cursor c = null;
@@ -760,8 +834,8 @@ public class MainActivity extends AppCompatActivity {
                 while (c != null && c.moveToNext() && out.length() < 5) {
                     String nom = c.getString(0), num = c.getString(1);
                     if (num == null) continue;
-                    String cle = nom + "|" + num.replaceAll("[^0-9+]", "");
-                    if (!vus.add(cle)) continue;
+                    String cleVue = nom + "|" + num.replaceAll("[^0-9+]", "");
+                    if (!vus.add(cleVue)) continue;
                     JSONObject o = new JSONObject();
                     o.put("nom", nom); o.put("numero", num);
                     out.put(o);
@@ -773,8 +847,11 @@ public class MainActivity extends AppCompatActivity {
 
         /** Envoie un SMS (apres confirmation dans la page). Retourne "ok" ou un message d'erreur. */
         @JavascriptInterface
-        public String envoyerSMS(final String numero, final String texte) {
+        public String envoyerSMS(final String cle, final String numero, final String texte) {
+            if (!autorise(cle)) return "refuse";
             if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) return "permission";
+            // Confirmation NATIVE obligatoire : la page ne peut pas envoyer un SMS sans un appui de la personne.
+            if (!confirmerNatif("Envoyer un SMS ?", "À : " + numero + "\n\n" + texte, "Envoyer")) return "annule";
             try {
                 SmsManager sm = Build.VERSION.SDK_INT >= 31 ? getSystemService(SmsManager.class) : SmsManager.getDefault();
                 ArrayList<String> parts = sm.divideMessage(texte);
@@ -785,7 +862,8 @@ public class MainActivity extends AppCompatActivity {
 
         /** Ouvre WhatsApp avec le message pre-rempli (la personne appuie sur Envoyer). */
         @JavascriptInterface
-        public void ouvrirWhatsApp(final String numero, final String texte) {
+        public void ouvrirWhatsApp(final String cle, final String numero, final String texte) {
+            if (!autorise(cle)) return;
             principal.post(() -> {
                 try {
                     String n = numero.replaceAll("[^0-9]", "");
@@ -796,7 +874,8 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
-        public String listeApps() {
+        public String listeApps(final String cle) {
+            if (!autorise(cle)) return "[]";
             JSONArray out = new JSONArray();
             try {
                 PackageManager pm = getPackageManager();
@@ -815,7 +894,8 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
-        public String iconeApp(final String pkg) {
+        public String iconeApp(final String cle, final String pkg) {
+            if (!autorise(cle)) return "";
             try {
                 Drawable d = getPackageManager().getApplicationIcon(pkg);
                 int t = 96;
@@ -830,7 +910,8 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
-        public boolean lancerApp(final String pkg) {
+        public boolean lancerApp(final String cle, final String pkg) {
+            if (!autorise(cle)) return false;
             try {
                 Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
                 if (i == null) return false;
@@ -842,13 +923,15 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
-        public boolean appInstallee(final String pkg) {
+        public boolean appInstallee(final String cle, final String pkg) {
+            if (!autorise(cle)) return false;
             try { getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; }
         }
 
         /** Telecharge un APK, verifie son SHA-256, puis ouvre l'installateur Android. Etat : __clipiaInstall(id, etat, message). */
         @JavascriptInterface
-        public void installerApk(final String id, final String url, final String sha256) {
+        public void installerApk(final String cle, final String id, final String url, final String sha256) {
+            if (!autorise(cle)) return;
             new Thread(() -> {
                 HttpURLConnection c = null;
                 try {
@@ -888,7 +971,8 @@ public class MainActivity extends AppCompatActivity {
 
         // ---------------- Fonctions du telephone ----------------
         @JavascriptInterface
-        public void appeler(final String numero) {
+        public void appeler(final String cle, final String numero) {
+            if (!autorise(cle)) return;
             principal.post(() -> {
                 try { startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(numero))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignore) {}
             });
@@ -896,7 +980,8 @@ public class MainActivity extends AppCompatActivity {
 
         /** Actions systeme : camera, reglages, wifi, bluetooth, son, luminosite, alarme (HH:MM), minuteur (secondes), telephone, contacts, messages, galerie, calculatrice, agenda, navigateur, musique, carte. */
         @JavascriptInterface
-        public String action(final String nom, final String valeur) {
+        public String action(final String cle, final String nom, final String valeur) {
+            if (!autorise(cle)) return "refuse";
             try {
                 Intent i = null;
                 switch (nom) {
@@ -932,7 +1017,8 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
-        public String lampe(final boolean on) {
+        public String lampe(final String cle, final boolean on) {
+            if (!autorise(cle)) return "refuse";
             try {
                 CameraManager cm = (CameraManager) getSystemService(CAMERA_SERVICE);
                 cm.setTorchMode(cm.getCameraIdList()[0], on);
@@ -941,7 +1027,8 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
-        public void ouvrirLien(final String url) {
+        public void ouvrirLien(final String cle, final String url) {
+            if (!autorise(cle)) return;
             principal.post(() -> ouvrirDehors(Uri.parse(url)));
         }
     }
