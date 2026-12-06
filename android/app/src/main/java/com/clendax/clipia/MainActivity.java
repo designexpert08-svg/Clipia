@@ -78,8 +78,8 @@ import java.util.Set;
  */
 public class MainActivity extends AppCompatActivity {
 
-    private static final String HOTE = "fabriceclin02-glitch.github.io";
-    private static final String CHEMIN = "/clipia/";                     // seul ce dossier du site a droit au pont
+    private static final String HOTE = "designexpert08-svg.github.io";
+    private static final String CHEMIN = "/Clipia/";                     // seul ce dossier du site a droit au pont
     private static final String ACCUEIL = "https://" + HOTE + CHEMIN + "app/?source=android";
     private static final int VERSION_PONT = 2;
     private static final String VERSION_APPLI = "10.2.0";

@@ -1184,7 +1184,7 @@ const server = http.createServer(async (req, res) => {
           const c = appareils.creerCode(os.hostname()); const ads = distant.adresses(PORT);
           const h = ads.map(a => a.url.replace(/^http:\/\//, '')).join(',');
           const hash = `h=${encodeURIComponent(h)}&c=${c.code}&n=${encodeURIComponent(os.hostname())}`;
-          const urlApp = `https://fabriceclin02-glitch.github.io/clipia/app/pair.html#${hash}`;
+          const urlApp = `https://designexpert08-svg.github.io/Clipia/app/pair.html#${hash}`;
           const urlNav = ads[0] ? `${ads[0].url}/telephone#c=${c.code}` : '';
           return json(res, { expire: c.expire, adresses: ads, code: c.code, urlApp, urlNav, qrApp: distant.qrSvg(urlApp), qrNav: urlNav ? distant.qrSvg(urlNav) : '',
             accordsTelephone: chatTel.accordsDepuisTelephone() });

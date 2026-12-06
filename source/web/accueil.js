@@ -233,7 +233,7 @@ export function installerAccueil({ $, el, esc, api, API, VUES, toast }) {
   };
 
   // ── Clipia sur le téléphone (QR code) ───────────────────────────────────
-  const SITE_APP = 'https://fabriceclin02-glitch.github.io/clipia/app/';
+  const SITE_APP = 'https://designexpert08-svg.github.io/Clipia/app/';
   VUES.mobile = async v => {
     v.className = 'ch';
     v.innerHTML = `<h1>📱 Clipia sur ton iPhone et ton Android</h1>
