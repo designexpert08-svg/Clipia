@@ -73,7 +73,7 @@ const LOOKS={
   professeur:{y:'#6aa8ff',a:'diplome'},conseil:{y:'#5fe0d0',a:'melon'}};
 const ACCS=['lunettes','beret','casque','casquette','haut','rondes','bandeau','magicien','diplome','melon'];
 const hash=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h};
-const look=id=>LOOKS[id]||{y:`hsl(${hash(id)%360} 90% 65%)`,a:ACCS[hash(id)%ACCS.length]};
+const look=id=>{const ag=(E.agents||[]).find(a=>a.id===id);return LOOKS[id]||{y:(ag&&ag.yeux)||`hsl(${hash(id)%360} 90% 65%)`,a:ACCS[hash(id)%ACCS.length],em:ag&&ag.emoji}};
 const PA=Array.from({length:170},(_,i)=>{const g=Math.PI*(3-Math.sqrt(5)),y=1-2*(i+.5)/170,r=Math.sqrt(1-y*y),t=g*i;return[Math.cos(t)*r,y,Math.sin(t)*r]});
 const AV=[];
 function creerAvatar(cvs,id,sansYeux){AV.push({cv:cvs,id,l:look(id),sans:!!sansYeux,t0:performance.now()+R(0,3000),blink:R(1500,4000),bt:-1,spin:R(2500,6000),st:-1,A:0})}

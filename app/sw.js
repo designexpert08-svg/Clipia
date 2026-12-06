@@ -18,6 +18,7 @@ const COQUILLE = [
   './js/social.js',
   './js/google.js',
   './js/kodi.js',
+  './js/equipe.js',
   './js/chat-ui.js',
   './js/chat-pc.js',
   './pair.html',

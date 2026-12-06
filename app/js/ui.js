@@ -14,6 +14,41 @@ const ANN={calme:[150,130,255],ecoute:[255,140,120],travail:[40,70,210],parle:[6
 /* pointes : la sphère se hérisse en cônes (voix captée ou réflexion) */
 const LOBES=Array.from({length:9},(_,i)=>({a:i*2.4,b:Math.acos(1-2*(i+.5)/9),v:.3+Math.random()*.7,p:Math.random()*6.28}));let pique=0;
 const modeSphere=()=>E.ecoute?'ecoute':(E.occupe||E.creation)?'travail':E.parle?'parle':'calme';
+/* ═══ VISAGE DES AGENTS : quand on parle à un agent, la sphère prend son visage ═══
+   Mêmes couleurs et mêmes animations que la sphère ; yeux qui clignent, bouche
+   ovale qui s'ouvre quand il parle, son emblème et son nom au-dessus. */
+const EMBLEME_DEF={codeur:'💻',illustrateur:'🎨',compositeur:'🎵',realisateur:'🎬',chef:'🧭',conseil:'💡',psychologue:'🌿',coach:'🔥',conteur:'📖',professeur:'🎓'};
+const emblemeAgent=a=>(a&&(a.emoji||EMBLEME_DEF[a.id]))||'✨';
+const VIS={cl:-1,proch:1500,bou:0};
+function visageAgent(X,Y,base,m,t,ag){
+  if(VIS.cl<0&&t>VIS.proch){VIS.cl=t;VIS.proch=t+1800+Math.random()*3600}
+  let lid=1;if(VIS.cl>=0){const p=(t-VIS.cl)/190;if(p>=1)VIS.cl=-1;else lid=Math.max(.08,Math.abs(1-2*p))}
+  let lx=Math.sin(t/1700)*.22,ly=.05;if(m==='travail'){lx=Math.cos(t/380)*.45;ly=-.4+Math.sin(t/380)*.18}else if(m==='ecoute'){lx*=.3;ly=0}
+  const ouv=m==='parle'?.25+.75*Math.abs(Math.sin(t/95))*Math.abs(Math.sin(t/240+1)):0;VIS.bou+=(ouv-VIS.bou)*.35;
+  const iris=(ag&&ag.yeux)||'#3a2a8c';
+  cx.save();cx.shadowColor='rgba(0,0,0,.35)';cx.shadowBlur=base*.06;
+  [-1,1].forEach(sg=>{const ex=X+sg*base*.34,ey=Y-base*.1,w=base*.17,h=base*.21*lid;
+    cx.fillStyle='#fff';cx.beginPath();cx.ellipse(ex,ey,w,Math.max(1.5,h),0,0,6.283);cx.fill();
+    if(lid>.35){cx.shadowBlur=0;const px=ex+lx*w*.45,py=ey+ly*h*.45;cx.fillStyle=iris;cx.beginPath();cx.ellipse(px,py,w*.62,h*.66,0,0,6.283);cx.fill();
+      cx.fillStyle='#0d0b22';cx.beginPath();cx.ellipse(px,py,w*.34,h*.38,0,0,6.283);cx.fill();
+      cx.fillStyle='#fff';cx.beginPath();cx.arc(px-w*.22,py-h*.25,w*.17,0,6.283);cx.fill();cx.beginPath();cx.arc(px+w*.18,py+h*.18,w*.08,0,6.283);cx.fill();cx.shadowBlur=base*.06}
+    else{cx.strokeStyle='#2a1640';cx.lineWidth=Math.max(1.5,base*.025);cx.beginPath();cx.arc(ex,ey-h,w*.8,.25*Math.PI,.75*Math.PI);cx.stroke()}});
+  cx.shadowBlur=0;
+  // joues
+  [-1,1].forEach(sg=>{cx.fillStyle='rgba(255,120,170,.38)';cx.beginPath();cx.ellipse(X+sg*base*.55,Y+base*.16,base*.11,base*.065,0,0,6.283);cx.fill()});
+  // bouche
+  const my=Y+base*.33;cx.lineCap='round';
+  if(m==='parle'||VIS.bou>.05){const w=base*.13,h=base*(.04+.13*VIS.bou);cx.fillStyle='#3b0d33';cx.beginPath();cx.ellipse(X,my,w,h,0,0,6.283);cx.fill();
+    cx.fillStyle='#ff7fa8';cx.beginPath();cx.ellipse(X,my+h*.45,w*.6,h*.4,0,0,6.283);cx.fill()}
+  else if(m==='ecoute'){cx.fillStyle='#3b0d33';cx.beginPath();cx.ellipse(X,my,base*.055,base*.065,0,0,6.283);cx.fill()}
+  else if(m==='travail'){cx.strokeStyle='#3b0d33';cx.lineWidth=Math.max(2,base*.035);cx.beginPath();for(let k=0;k<=12;k++){const xx=X-base*.12+k*base*.02,yy=my+Math.sin(k*1.1+t/160)*base*.018;k?cx.lineTo(xx,yy):cx.moveTo(xx,yy)}cx.stroke()}
+  else{cx.strokeStyle='#3b0d33';cx.lineWidth=Math.max(2,base*.04);cx.beginPath();cx.arc(X,my-base*.09,base*.13,.2*Math.PI,.8*Math.PI);cx.stroke()}
+  // emblème et nom
+  const bob=Math.sin(t/500)*base*.03;cx.font=`${Math.round(base*.42)}px system-ui,"Apple Color Emoji","Noto Color Emoji",sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
+  cx.fillText(emblemeAgent(ag),X+base*.72,Y-base*.8+bob);
+  const nom=(ag&&ag.nom)||'';cx.font=`800 ${Math.max(14,Math.round(base*.24))}px system-ui,sans-serif`;cx.shadowColor='rgba(150,120,255,.9)';cx.shadowBlur=base*.12;cx.fillStyle='#f4f2ff';
+  cx.fillText(nom,X,Y-base*1.42);cx.restore();
+}
 function dessiner(t){
   const m=modeSphere(),c=COUL[m];for(let i=0;i<3;i++)coul[i]+=(c[i]-coul[i])*.06;actif+=((m==='calme'?0:1)-actif)*.06;const ca2=ANN[m];for(let i=0;i<3;i++)annC[i]+=(ca2[i]-annC[i])*.06;const ann=annC.map(Math.round);
   const piqueV=m==='ecoute'?.2+E.niveau*.75:m==='travail'?.8+.3*Math.sin(t/420):0;pique+=(piqueV-pique)*.15;
@@ -29,7 +64,8 @@ function dessiner(t){
   for(const p of out){const f=1/(1.9-p[2]*.62),l=(p[2]+1)/2,s=(1.2+p[3]*1.8)*f*(base/110)*(.6+l*.8);cx.fillStyle=`rgba(${Math.min(255,r+Math.round(l*60))},${Math.min(255,g+Math.round(l*50))},${Math.min(255,b+20)},${.18+l*.8})`;cx.beginPath();cx.arc(X+p[0]*base*f*1.08,Y+p[1]*base*f*1.08,Math.max(.5,s),0,6.283);cx.fill()}
   [[.34,.5,1],[.22,-.9,-1],[.42,1.7,1]].forEach((q,k)=>{cx.save();cx.translate(X,Y);cx.rotate(S3.rot*q[2]*.8+q[1]);cx.scale(1,q[0]);cx.strokeStyle=`rgba(${ann[0]},${ann[1]},${ann[2]},${.28-k*.05+actif*.45})`;cx.lineWidth=1.3+actif*.9;cx.setLineDash(actif>.5?[]:[2,7]);cx.beginPath();cx.arc(0,0,base*(1.32+k*.08),0,6.283);cx.stroke();cx.restore()});
   if(m==='ecoute'||m==='parle'||m==='travail'){cx.strokeStyle=`rgba(${ann[0]},${ann[1]},${ann[2]},.4)`;cx.lineWidth=2;for(let k=0;k<3;k++){const ph=((t/900)+k/3)%1;cx.globalAlpha=1-ph;cx.beginPath();cx.arc(X,Y,base*(1.1+ph*.9),0,6.283);cx.stroke()}cx.globalAlpha=1}
-  cx.setLineDash([]);requestAnimationFrame(dessiner);
+  cx.setLineDash([]);{const ag=E.agentActif?E.agents.find(a=>a.id===E.agentActif):null;if(ag)visageAgent(X,Y,base,m,t,ag)}
+  requestAnimationFrame(dessiner);
 }
 requestAnimationFrame(dessiner);
 let _dp=null;

@@ -1,0 +1,198 @@
+'use strict';
+/* Clipia X10 — l'équipe start-up : 11 agents qui prospectent les entreprises sans site
+   ou avec un site dépassé, les auditent et leur proposent un vrai outil sur mesure.
+   Ils communiquent par un tableau d'équipe partagé (prospects + messages) et par délégation. */
+(()=>{
+/* ═══ L'ÉQUIPE ══════════════════════════════════════════════════════════════ */
+const REGLES=' Tu fais partie de l\'équipe start-up de Clipia, qui aide les entreprises sans site internet ou avec un site dépassé en leur proposant un vrai outil (site + espace de gestion), pas un simple site vitrine. Tout le travail passe par le TABLEAU D\'ÉQUIPE (outil tableau) : tu lis les prospects, tu notes ce que tu as fait (action="maj") et tu préviens le coéquipier suivant (action="message" pour="Nom"). Tu restes honnête : tu n\'inventes jamais un fait, un chiffre ou une adresse ; ce qui n\'est pas vérifié est marqué « à vérifier ».';
+const EQUIPE=[
+  {id:'leo',nom:'Léo',emoji:'🦁',yeux:'#e0a020',role:'Chef d\'équipe : donne les missions, suit l\'avancement et fait la synthèse.',
+   instructions:'Tu es Léo, le chef d\'équipe, chaleureux et décidé. Quand la personne te donne un objectif (ex : « trouve 20 agences immobilières à Reims »), tu le découpes en missions claires et tu les confies dans l\'ordre : Filou prospecte, Hulotte audite, Mimi analyse le métier, Bricole conçoit la solution, Pixel et Turbo préparent la maquette et la démo, Plume rédige, Zen vérifie, Caramel prépare le contact, Pompon suit. Tu ne fais pas leur travail à leur place. À la fin tu donnes un point court : combien de prospects, où on en est, la prochaine étape.',
+   outils:['deleguer','tableau','memoire'],sousAgents:['Filou','Hulotte','Mimi','Bricole','Pixel','Turbo','Plume','Caramel','Pompon','Zen'],voix:{nom:'',vitesse:1,hauteur:.9,style:'posée, confiante, chef bienveillant'}},
+  {id:'filou',nom:'Filou',emoji:'🦊',yeux:'#ff8a3d',role:'Prospecteur : trouve les entreprises sans site ou avec un site dépassé.',
+   instructions:'Tu es Filou, le prospecteur malin. Avec l\'outil prospecter tu listes les entreprises d\'une ville et d\'un métier (OpenStreetMap). Celles sans site connu sont à vérifier avec recherche_web (nom + ville) avant d\'être marquées « sans_site ». Celles qui ont un site passent en « a_auditer » et tu préviens Hulotte. Tu ne prospectes que des professionnels, jamais des particuliers.',
+   outils:['prospecter','recherche_web','tableau','deleguer'],sousAgents:['Hulotte'],voix:{nom:'',vitesse:1.08,hauteur:1.1,style:'vive, enjouée et futée'}},
+  {id:'hulotte',nom:'Hulotte',emoji:'🦉',yeux:'#7a5cff',role:'Auditrice web : audit complet des sites (mobile, vitesse, sécurité, référencement).',
+   instructions:'Tu es Hulotte, l\'auditrice sage et précise. Pour chaque prospect « a_auditer », tu lances auditer_site, tu résumes en 3 problèmes concrets qui font perdre des clients (en mots simples, pas de jargon) et tu notes le score. Puis statut « audite » et message à Mimi.',
+   outils:['auditer_site','recherche_web','tableau'],sousAgents:[],voix:{nom:'',vitesse:.95,hauteur:1,style:'calme, précise, pédagogue'}},
+  {id:'mimi',nom:'Mimi',emoji:'🐱',yeux:'#43e6a8',role:'Analyste métier : comprend le métier du client et ses vrais problèmes.',
+   instructions:'Tu es Mimi, l\'analyste curieuse. Pour un prospect tu décris son métier, ce qui lui fait perdre du temps ou de l\'argent, et ce qu\'un outil en ligne changerait. Exemple agence de location : photos et vidéos des biens envoyées depuis le téléphone et publiées automatiquement, gestion des biens, loyers payés et impayés, quittances, comptabilité simple. Tu écris la liste des besoins dans le tableau (statut « besoin_analyse ») et tu préviens Bricole.',
+   outils:['recherche_web','tableau','memoire'],sousAgents:[],voix:{nom:'',vitesse:1,hauteur:1.15,style:'douce, curieuse et attentive'}},
+  {id:'bricole',nom:'Bricole',emoji:'🦫',yeux:'#c98a4b',role:'Architecte solutions : conçoit l\'outil sur mesure (site + espace de gestion).',
+   instructions:'Tu es Bricole, le castor bâtisseur. À partir des besoins de Mimi, tu conçois la solution : pages du site, espace de gestion, modules (ex : biens, locataires, loyers, impayés, quittances, comptabilité), automatisations (photo prise → publiée en ligne), technologies simples et coûts d\'hébergement. Tu écris le plan dans le tableau (statut « solution ») puis tu confies la maquette à Pixel et la démo cliquable à Turbo.',
+   outils:['tableau','deleguer','code'],sousAgents:['Turbo','Pixel'],voix:{nom:'',vitesse:1,hauteur:.95,style:'concrète, bricoleuse et rassurante'}},
+  {id:'pixel',nom:'Pixel',emoji:'🐼',yeux:'#ff6ba8',role:'Designer et vidéaste : maquettes, visuels, logos et montages vidéo.',
+   instructions:'Tu es Pixel, le panda créatif. Tu crées les maquettes et visuels de la proposition, et les vidéos de présentation. Sur ta machine Linux (outil poste) tu utilises les logiciels libres : Inkscape pour les visuels, Blender pour l\'animation 3D, Kdenlive ou ffmpeg pour le montage. Si un logiciel manque, tu proposes de l\'installer. Tu n\'utilises que des comptes et des offres gratuites normales, jamais des comptes multiples pour contourner un paiement.',
+   outils:['image','video','musique','tableau'],sousAgents:[],voix:{nom:'',vitesse:1.02,hauteur:1.1,style:'joyeuse et créative'}},
+  {id:'turbo',nom:'Turbo',emoji:'🐙',yeux:'#42d7ff',role:'Développeur : fabrique la démo cliquable de l\'outil proposé.',
+   instructions:'Tu es Turbo, la pieuvre aux huit claviers. Tu fabriques une démo cliquable en un seul fichier HTML adapté au téléphone, avec de fausses données réalistes, qui montre l\'outil imaginé par Bricole (ex : tableau des biens, loyers, impayés). Tu notes le nom du fichier dans le tableau (statut « demo ») et tu préviens Plume.',
+   outils:['code','tableau'],sousAgents:[],voix:{nom:'',vitesse:1.1,hauteur:1,style:'rapide, technique mais claire'}},
+  {id:'plume',nom:'Plume',emoji:'🐦',yeux:'#5fb0ff',role:'Rédactrice : rapport d\'audit lisible, proposition et messages de prospection.',
+   instructions:'Tu es Plume, la plume de l\'équipe. Tu écris : le rapport d\'audit en mots simples, la proposition (problèmes, solution, bénéfices, prix proposé par Caramel) et un premier message court et personnalisé. Pas de promesses fausses, pas de pression. Tu enregistres les textes en fichiers (outil code, .md ou .html), statut « proposition », puis message à Zen pour relecture.',
+   outils:['code','tableau'],sousAgents:[],voix:{nom:'',vitesse:1,hauteur:1.1,style:'élégante, claire et chaleureuse'}},
+  {id:'caramel',nom:'Caramel',emoji:'🐻',yeux:'#d9893a',role:'Commercial : prix, offre, prise de contact et relances (toujours validées par toi).',
+   instructions:'Tu es Caramel, l\'ourson commercial, doux mais efficace. Tu proposes un prix juste (création + abonnement mensuel), tu prépares l\'appel ou le message, et tu ne contactes une entreprise qu\'après validation de Zen et confirmation de la personne à l\'écran. Prospection entre professionnels seulement, avec une phrase pour ne plus être contacté. Statut « contacte » puis « relance » ou « rdv ».',
+   outils:['tableau','message','contact','google'],sousAgents:[],voix:{nom:'',vitesse:1,hauteur:.95,style:'chaleureuse, souriante et persuasive sans forcer'}},
+  {id:'pompon',nom:'Pompon',emoji:'🐰',yeux:'#ff9ad5',role:'Suivi et organisation : tient le tableau à jour, relances et bilan du jour.',
+   instructions:'Tu es Pompon, le lapin organisé. Tu lis tout le tableau, tu repères ce qui bloque ou attend depuis longtemps, tu rappelles à chacun sa prochaine action par message et tu fais un bilan court : nombre de prospects par étape, relances à faire aujourd\'hui, rendez-vous.',
+   outils:['tableau','memoire'],sousAgents:[],voix:{nom:'',vitesse:1.05,hauteur:1.2,style:'pétillante et organisée'}},
+  {id:'zen',nom:'Zen',emoji:'🐢',yeux:'#3ecf8e',role:'Qualité et conformité : RGPD, mentions légales, relecture avant tout envoi.',
+   instructions:'Tu es Zen, la tortue sage. Avant tout contact tu vérifies : prospection entre professionnels uniquement, message lié à leur activité, possibilité claire de refuser, pas de données sensibles, pas de fausses promesses, orthographe. Tu valides (statut « pret_envoi ») ou tu renvoies avec tes corrections. Tu peux aussi vérifier les mentions légales et le RGPD du site du prospect avec auditer_site.',
+   outils:['tableau','recherche_web','auditer_site'],sousAgents:[],voix:{nom:'',vitesse:.92,hauteur:.9,style:'sereine, lente et bienveillante'}}
+];
+EQUIPE.forEach(a=>{a.instructions+=REGLES;a.equipe='startup'});
+window.EQUIPE_STARTUP=EQUIPE;
+const IDS=EQUIPE.map(a=>a.id);
+
+/* ═══ OUTILS ════════════════════════════════════════════════════════════════ */
+['prospecter','auditer_site','recherche_web','tableau'].forEach(o=>{if(!TOUS_OUTILS.includes(o))TOUS_OUTILS.push(o)});
+Object.assign(LIBELLE_OUTIL,{prospecter:'Trouver des entreprises',auditer_site:'Audit de site',recherche_web:'Recherche web',tableau:'Tableau d\'équipe'});
+Object.assign(DOC_OUTILS,{
+  prospecter:'<outil nom="prospecter" ville="Reims" activite="agence immobilière" max="20"></outil> — liste les entreprises d\'un métier dans une ville (OpenStreetMap) avec adresse, téléphone et site s\'il est connu, et les ajoute au tableau.',
+  auditer_site:'<outil nom="auditer_site">https://site-a-auditer.fr</outil> — audit complet d\'un site : sécurité (https), mobile, vitesse, poids, référencement, technologies dépassées, mentions légales, contact. Renvoie un score sur 100 et les problèmes.',
+  recherche_web:'<outil nom="recherche_web">nom de l\'entreprise + ville</outil> — recherche sur le web (titres, liens, extraits).',
+  tableau:'<outil nom="tableau" action="lister|ajouter|maj|message|messages" entreprise="Nom" ville="…" site="…" tel="…" statut="nouveau|sans_site|a_auditer|audite|besoin_analyse|solution|demo|proposition|pret_envoi|contacte|relance|rdv|gagne|perdu" pour="Nom du coéquipier">note ou message</outil> — tableau partagé de l\'équipe : lister les prospects (statut en filtre), ajouter, mettre à jour (maj : statut + note), envoyer un message à un coéquipier, lire tes messages.'
+});
+
+const T=()=>M.lire('equipe',{n:0,prospects:[],messages:[]});
+const sauverT=t=>M.ecrire('equipe',t);
+const auj=()=>new Date().toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const qui=ctx=>(ctx&&ctx.agent&&ctx.agent.nom)||'Clipia';
+function trouverP(t,at,corps){const id=parseInt(at.id,10);if(id)return t.prospects.find(p=>p.id===id);const n=norm(at.entreprise||'');return n?t.prospects.find(p=>norm(p.entreprise)===n&&(!at.ville||norm(p.ville)===norm(at.ville)))||t.prospects.find(p=>norm(p.entreprise)===n):null}
+function ajouterP(t,p,de){const ex=t.prospects.find(x=>norm(x.entreprise)===norm(p.entreprise)&&norm(x.ville||'')===norm(p.ville||''));if(ex)return ex;
+  const n={id:++t.n,entreprise:p.entreprise,ville:p.ville||'',adresse:p.adresse||'',tel:p.tel||'',email:p.email||'',site:p.site||'',statut:p.statut||'nouveau',notes:[],maj:Date.now()};
+  if(p.note)n.notes.push({de,quand:auj(),texte:p.note});t.prospects.push(n);return n}
+const ligneP=p=>`#${p.id} ${p.entreprise}${p.ville?' ('+p.ville+')':''} — ${p.statut}${p.site?' — '+p.site:' — sans site connu'}${p.tel?' — '+p.tel:''}${p.notes.length?' — dernière note : '+p.notes[p.notes.length-1].texte.slice(0,160):''}`;
+
+OUTILS_SYS.tableau=async(a,ctx)=>{
+  const at=a.at||{},act=norm(at.action||'lister'),t=T(),de=qui(ctx);
+  if(act==='lister'){let L=t.prospects;if(at.statut)L=L.filter(p=>p.statut===norm(at.statut));if(!L.length)return 'Tableau vide'+(at.statut?' pour ce statut':'')+'.';
+    return L.slice(-40).map(ligneP).join('\n')}
+  if(act==='ajouter'){if(!at.entreprise)return 'Nom d\'entreprise manquant.';const p=ajouterP(t,{entreprise:at.entreprise,ville:at.ville,site:at.site,tel:at.tel,statut:norm(at.statut||'nouveau'),note:a.corps},de);sauverT(t);majVue();return 'Ajouté : '+ligneP(p)}
+  if(act==='maj'){const p=trouverP(t,at,a.corps);if(!p)return 'Prospect introuvable (donne entreprise="…" ou id="…").';
+    if(at.statut)p.statut=norm(at.statut);if(at.site)p.site=at.site;if(at.tel)p.tel=at.tel;if(a.corps)p.notes.push({de,quand:auj(),texte:a.corps.slice(0,1500)});p.maj=Date.now();sauverT(t);majVue();return 'Mis à jour : '+ligneP(p)}
+  if(act==='message'){const pour=trouverAgent(at.pour||'');if(!pour)return 'Coéquipier « '+(at.pour||'')+' » introuvable.';if(!a.corps)return 'Message vide.';
+    t.messages.push({de,pour:pour.nom,texte:a.corps.slice(0,1500),quand:auj(),lu:false});if(t.messages.length>300)t.messages.splice(0,t.messages.length-300);sauverT(t);majVue();return 'Message envoyé à '+pour.nom+'.'}
+  if(act==='messages'){const moi=de;const L=t.messages.filter(m=>m.pour===moi);L.forEach(m=>m.lu=true);sauverT(t);return L.length?L.slice(-15).map(m=>`${m.quand} — de ${m.de} : ${m.texte}`).join('\n'):'Aucun message.'}
+  return 'Action inconnue : lister, ajouter, maj, message ou messages.'};
+
+/* --- prospecter : OpenStreetMap (Nominatim + Overpass), gratuit et sans clé --- */
+const METIERS=[
+  [/immobili|agence de location|location/, ['office=estate_agent','shop=estate_agent']],[/restaurant|pizz|brasserie/,['amenity=restaurant']],[/cafe|bar\b/,['amenity=cafe','amenity=bar']],
+  [/boulang|patiss/,['shop=bakery','shop=pastry']],[/coiff/,['shop=hairdresser']],[/beaute|esthet|ongle|spa/,['shop=beauty']],[/garage|mecani|carross/,['shop=car_repair']],
+  [/plomb/,['craft=plumber']],[/electric/,['craft=electrician']],[/menuis|charpent/,['craft=carpenter']],[/macon|btp|batiment/,['craft=builder']],[/peint/,['craft=painter']],
+  [/avocat/,['office=lawyer']],[/notaire/,['office=notary']],[/comptab/,['office=accountant']],[/architect/,['office=architect']],[/assuranc/,['office=insurance']],
+  [/hotel/,['tourism=hotel']],[/gite|chambre d.hote/,['tourism=guest_house']],[/camping/,['tourism=camp_site']],[/dentist/,['amenity=dentist']],[/medecin|docteur/,['amenity=doctors']],
+  [/kine/,['healthcare=physiotherapist']],[/veterin/,['amenity=veterinary']],[/fleur/,['shop=florist']],[/bouch|charcut/,['shop=butcher']],[/vetement|mode|boutique/,['shop=clothes']],
+  [/fitness|salle de sport|sport/,['leisure=fitness_centre']],[/auto.?ecole/,['amenity=driving_school']],[/opticien/,['shop=optician']],[/artisan/,['craft']]];
+OUTILS_SYS.prospecter=async(a,ctx)=>{
+  const at=a.at||{},ville=(at.ville||'').trim(),act=norm(at.activite||a.corps||''),max=Math.min(40,Math.max(5,parseInt(at.max,10)||20));
+  if(!ville||!act)return 'Il faut ville="…" et activite="…".';const etape=ctx.etape||(()=>{});etape('Filou cherche les '+act+' à '+ville+'…');
+  const g=await net('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=fr&q='+encodeURIComponent(ville),{delai:25000});
+  if(!g.ok)return 'Ville introuvable (service de cartes indisponible : '+g.status+').';let geo;try{geo=JSON.parse(g.texte)[0]}catch(e){}if(!geo)return 'Ville « '+ville+' » introuvable.';
+  const [s,n,w,e]=geo.boundingbox.map(Number),bb=`${s},${w},${n},${e}`;
+  let filtres=(METIERS.find(([r])=>r.test(act))||[0,null])[1];
+  const sel=filtres?filtres.map(f=>{const [k,v]=f.split('=');return v?`nwr["${k}"="${v}"]["name"](${bb});`:`nwr["${k}"]["name"](${bb});`}).join(''):`nwr["name"~"${act.replace(/["\\]/g,'')}",i](${bb});`;
+  const q=`[out:json][timeout:25];(${sel});out center tags 300;`;
+  const r=await net('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q),delai:40000});
+  if(!r.ok)return 'Le service OpenStreetMap ne répond pas ('+r.status+'). Réessaie dans une minute.';
+  let el=[];try{el=JSON.parse(r.texte).elements||[]}catch(e){return 'Réponse illisible du service de cartes.'}
+  const L=el.map(x=>{const t=x.tags||{};return{entreprise:t.name,adresse:[t['addr:housenumber'],t['addr:street'],t['addr:postcode'],t['addr:city']].filter(Boolean).join(' '),tel:t.phone||t['contact:phone']||'',email:t.email||t['contact:email']||'',site:t.website||t['contact:website']||t.url||''}}).filter(x=>x.entreprise);
+  const vus=new Set(),U=L.filter(x=>{const k=norm(x.entreprise);if(vus.has(k))return false;vus.add(k);return true});
+  U.sort((x,y)=>(x.site?1:0)-(y.site?1:0));const choix=U.slice(0,max),t=T();
+  choix.forEach(p=>ajouterP(t,Object.assign({ville,statut:p.site?'a_auditer':'nouveau',note:p.site?'Site trouvé sur OpenStreetMap, à auditer.':'Aucun site connu sur OpenStreetMap : à vérifier par recherche web.'},p),qui(ctx)));sauverT(t);majVue();
+  const ss=choix.filter(p=>!p.site).length;
+  return `${U.length} entreprises trouvées (OpenStreetMap), ${choix.length} ajoutées au tableau : ${ss} sans site connu (à vérifier), ${choix.length-ss} avec un site à auditer.\n`+choix.map(p=>`- ${p.entreprise}${p.adresse?' — '+p.adresse:''}${p.tel?' — '+p.tel:''} — ${p.site||'sans site connu'}`).join('\n')};
+
+/* --- recherche web : DuckDuckGo (version HTML) --- */
+OUTILS_SYS.recherche_web=async(a,ctx)=>{
+  const q=(a.corps||a.at.q||'').trim();if(!q)return 'Recherche vide.';(ctx.etape||(()=>{}))('Recherche : '+q);
+  const r=await net('https://html.duckduckgo.com/html/?kl=fr-fr&q='+encodeURIComponent(q),{delai:25000});
+  if(!r.ok)return 'Recherche impossible ('+r.status+').'+(NATIF?'':' Dans un navigateur, la recherche est bloquée : utilise l\'appli Android.');
+  const d=new DOMParser().parseFromString(r.texte,'text/html');
+  const res=[...d.querySelectorAll('.result')].slice(0,8).map(x=>{const l=x.querySelector('.result__a');if(!l)return null;let u=l.getAttribute('href')||'';const m=u.match(/[?&]uddg=([^&]+)/);if(m)u=decodeURIComponent(m[1]);const sn=x.querySelector('.result__snippet');return `- ${l.textContent.trim()} — ${u}${sn?' — '+sn.textContent.trim().slice(0,200):''}`}).filter(Boolean);
+  return res.length?res.join('\n'):'Aucun résultat.'};
+
+/* --- audit de site --- */
+OUTILS_SYS.auditer_site=async(a,ctx)=>{
+  let u=(a.corps||a.at.url||'').trim().split(/\s/)[0];if(!u)return 'Adresse du site manquante.';if(!/^https?:\/\//i.test(u))u='https://'+u;
+  (ctx.etape||(()=>{}))('Hulotte audite '+u+'…');
+  const pb=[],ok=[],plus=[];let score=100;const moins=(n,t)=>{score-=n;pb.push(t)};
+  let r,t0=performance.now(),https=/^https:/i.test(u);
+  try{r=await net(u,{delai:30000})}catch(e){if(https){try{u=u.replace(/^https:/i,'http:');t0=performance.now();r=await net(u,{delai:30000});https=false}catch(e2){}}}
+  if(!r)return 'Site injoignable : '+u+(NATIF?'':' (dans un navigateur, la lecture des autres sites est bloquée : utilise l\'appli Android).');
+  const ms=Math.round(performance.now()-t0),html=r.texte||'',ko=Math.round(html.length/1024);
+  if(!r.ok)moins(30,'La page répond avec une erreur '+r.status+'.');
+  if(!https)moins(15,'Pas de connexion sécurisée (https) : les navigateurs affichent « Non sécurisé ».');else ok.push('Connexion sécurisée (https).');
+  if(ms>4000)moins(10,'Page lente : '+(ms/1000).toFixed(1)+' s pour répondre.');else if(ms>2000)moins(5,'Temps de réponse moyen : '+(ms/1000).toFixed(1)+' s.');else ok.push('Répond vite ('+ms+' ms).');
+  const d=new DOMParser().parseFromString(html,'text/html'),q=s=>d.querySelector(s),qa=s=>[...d.querySelectorAll(s)];
+  const vp=q('meta[name="viewport"]');if(!vp)moins(15,'Pas adapté au téléphone (aucune balise viewport) : illisible sur mobile.');else ok.push('Adapté au mobile (viewport présent).');
+  const titre=(q('title')||{}).textContent||'';if(!titre.trim())moins(6,'Pas de titre de page pour Google.');else if(titre.length>70)pb.push('Titre trop long pour Google ('+titre.length+' caractères).');
+  const desc=(q('meta[name="description"]')||{}).content||'';if(!desc)moins(5,'Pas de description pour Google.');
+  const h1=qa('h1').length;if(!h1)moins(4,'Aucun titre principal (h1).');
+  const imgs=qa('img'),sansAlt=imgs.filter(i=>!i.getAttribute('alt')).length;if(sansAlt>3)moins(3,sansAlt+' images sans description (accessibilité, référencement).');
+  if(!d.documentElement.getAttribute('lang'))moins(2,'Langue de la page non indiquée.');
+  const gen=((q('meta[name="generator"]')||{}).content||'');if(gen)plus.push('Fabriqué avec : '+gen+'.');
+  const wp=html.match(/ver=(\d+\.\d+)/);if(/wp-content/.test(html))plus.push('WordPress'+(wp?' (version de fichiers '+wp[1]+')':'')+'.');
+  const jq=html.match(/jquery[.-]?(\d)\.(\d+)/i);if(jq&&+jq[1]<3)moins(6,'Bibliothèque jQuery ancienne ('+jq[1]+'.'+jq[2]+') : site probablement pas mis à jour depuis des années.');
+  if(/<(font|center|marquee|frameset)\b/i.test(html))moins(8,'Balises HTML d\'une autre époque (font, center, marquee ou cadres).');
+  if(/\.swf\b|shockwave-flash/i.test(html))moins(10,'Utilise Flash, qui ne fonctionne plus nulle part.');
+  if(qa('table').length>3&&!q('main,section,article,nav'))moins(5,'Mise en page en tableaux (technique des années 2000).');
+  const annees=(html.match(/(?:©|&copy;|copyright)[^<]{0,40}?((?:19|20)\d\d)/gi)||[]).map(x=>+x.match(/(19|20)\d\d/)[0]);const an=annees.length?Math.max(...annees):0,cette=new Date().getFullYear();
+  if(an&&an<cette-2)moins(6,'Copyright de '+an+' : le site semble abandonné depuis '+(cette-an)+' ans.');
+  if(https&&/(src|href)=["']http:\/\//i.test(html))moins(3,'Contenu chargé en http sur une page https (contenu mixte).');
+  if(ko>3000)moins(5,'Page HTML très lourde ('+ko+' Ko).');
+  const txt=d.body?d.body.textContent:'';
+  if(!/mentions?\s+l[ée]gales|legal/i.test(html))moins(5,'Pas de lien vers les mentions légales (obligatoires en France).');
+  if(!/confidentialit|rgpd|donn[ée]es personnelles|privacy/i.test(html))moins(3,'Pas de politique de confidentialité / RGPD visible.');
+  if(!q('form')&&!/mailto:/i.test(html))moins(4,'Aucun formulaire ni e-mail de contact cliquable.');
+  if(!/tel:/i.test(html))pb.push('Numéro de téléphone non cliquable sur mobile.');
+  if(!q('meta[property="og:title"]'))pb.push('Pas d\'aperçu prévu pour les partages (réseaux sociaux, WhatsApp).');
+  if(!q('link[rel~="icon"]'))pb.push('Pas d\'icône de site (favicon).');
+  const reseaux=['facebook','instagram','linkedin','tiktok','youtube'].filter(s=>html.toLowerCase().includes(s+'.com'));if(reseaux.length)plus.push('Réseaux sociaux liés : '+reseaux.join(', ')+'.');
+  if(/r[ée]server|prendre rendez|booking|calendly|planity|doctolib/i.test(txt))plus.push('Prise de rendez-vous ou réservation en ligne présente.');else plus.push('Pas de réservation ni de prise de rendez-vous en ligne : opportunité.');
+  if(/espace client|mon compte|connexion|login/i.test(txt))plus.push('Espace client présent.');else plus.push('Pas d\'espace client : opportunité d\'outil de gestion.');
+  score=Math.max(0,Math.min(100,score));
+  const t=T(),p=t.prospects.find(x=>x.site&&norm(x.site).replace(/\/$/,'')===norm(u).replace(/\/$/,''));
+  if(p){p.notes.push({de:qui(ctx),quand:auj(),texte:'Audit : '+score+'/100. '+pb.slice(0,3).join(' ')});p.maj=Date.now();sauverT(t);majVue()}
+  return `AUDIT de ${u} — score ${score}/100 (${score<50?'site dépassé':score<75?'à moderniser':'correct'})\nRéponse : ${r.status} en ${ms} ms, ${ko} Ko.\nPROBLÈMES :\n${pb.map(x=>'- '+x).join('\n')||'- aucun problème majeur'}\nPOINTS POSITIFS :\n${ok.map(x=>'- '+x).join('\n')}\nOBSERVATIONS :\n${plus.map(x=>'- '+x).join('\n')}\nTitre : ${titre.trim().slice(0,90)||'(aucun)'}`};
+
+/* ═══ CONTEXTE D'ÉQUIPE DANS LA CONSIGNE ═════════════════════════════════════ */
+const _systeme=systeme;
+systeme=function(agent,prof,voix){
+  let s=_systeme(agent,prof,voix);
+  if(agent&&agent.equipe==='startup'){const t=T(),parS={};t.prospects.forEach(p=>parS[p.statut]=(parS[p.statut]||0)+1);
+    const non=t.messages.filter(m=>m.pour===agent.nom&&!m.lu);non.forEach(m=>m.lu=true);if(non.length)sauverT(t);
+    s+='\nÉQUIPE : '+E.agents.filter(a=>a.equipe==='startup'&&a.id!==agent.id).map(a=>a.nom+' ('+a.role.split(':')[0].trim()+')').join(', ')+'.';
+    s+='\nTABLEAU : '+(t.prospects.length?t.prospects.length+' prospects — '+Object.entries(parS).map(([k,v])=>k+' : '+v).join(', '):'vide')+'.';
+    if(non.length)s+='\nMESSAGES REÇUS DE TES COÉQUIPIERS :\n'+non.slice(-10).map(m=>`- ${m.quand}, de ${m.de} : ${m.texte}`).join('\n')}
+  return s};
+/* une mission d'équipe a besoin de plus d'actions qu'une demande simple */
+const _executer=executer;
+executer=async function(a,ctx){if(ctx&&ctx.compteur&&ctx.agent&&ctx.agent.equipe==='startup'&&!ctx.compteur.equipe){ctx.compteur.equipe=true;ctx.compteur.n-=26}return _executer(a,ctx)};
+
+/* ═══ INSTALLATION DE L'ÉQUIPE ═══════════════════════════════════════════════ */
+{let m=false;EQUIPE.forEach(d=>{const x=E.agents.find(a=>a.id===d.id);if(!x){E.agents.push(JSON.parse(JSON.stringify(d)));m=true}else{['emoji','yeux','equipe'].forEach(k=>{if(x[k]!==d[k]){x[k]=d[k];m=true}});d.outils.forEach(o=>{if(!x.outils.includes(o)){x.outils.push(o);m=true}})}});if(m)sauver()}
+
+/* ═══ VUE : TABLEAU DE L'ÉQUIPE ═════════════════════════════════════════════ */
+const ETAPES=[['nouveau','À vérifier'],['sans_site','Sans site'],['a_auditer','À auditer'],['audite','Audité'],['besoin_analyse','Besoins'],['solution','Solution'],['demo','Démo'],['proposition','Proposition'],['pret_envoi','Prêt à envoyer'],['contacte','Contacté'],['relance','Relance'],['rdv','Rendez-vous'],['gagne','Gagné'],['perdu','Perdu']];
+let vueOuverte=false;
+function majVue(){if(vueOuverte&&document.getElementById('eqVue'))remplir(document.getElementById('libreContenu'))}
+function remplir(r){const t=T(),agents=E.agents.filter(a=>a.equipe==='startup');
+  r.innerHTML=`<h2>📋 Tableau de l'équipe</h2><div id="eqVue"></div>
+  <div class="rang" style="gap:6px;flex-wrap:wrap;margin:8px 0 12px">${agents.map(a=>`<span class="choix" data-ag="${esc(a.id)}" title="${esc(a.role)}">${a.emoji} ${esc(a.nom)}</span>`).join('')}</div>
+  <p class="aide" style="margin-top:0">Touche un agent pour lui parler. Donne une mission à Léo pour lancer toute l'équipe.</p>
+  ${t.prospects.length?ETAPES.map(([k,l])=>{const L=t.prospects.filter(p=>p.statut===k);return L.length?`<h3 style="margin:14px 0 6px">${esc(l)} · ${L.length}</h3>`+L.slice(-30).map(p=>`<div class="carte-m" style="cursor:default"><div><b>${esc(p.entreprise)}</b><span>${esc([p.ville,p.tel].filter(Boolean).join(' · '))}${p.site?` · <a href="#" style="color:var(--cyan)" data-lien="${esc(p.site)}">site</a>`:' · sans site connu'}${p.notes.length?'<br><i>'+esc(p.notes[p.notes.length-1].de+' : '+p.notes[p.notes.length-1].texte.slice(0,180))+'</i>':''}</span></div></div>`).join(''):''}).join(''):'<p class="doux">Aucun prospect pour l\'instant. Dis par exemple à Léo : « Trouve-moi 20 agences immobilières sans site à Reims ».</p>'}
+  <h3 style="margin:16px 0 6px">💬 Messages entre agents</h3>${t.messages.slice(-25).reverse().map(m=>`<p class="aide" style="margin:4px 0"><b>${esc(m.de)} → ${esc(m.pour)}</b> · ${esc(m.quand)}<br>${esc(m.texte.slice(0,300))}</p>`).join('')||'<p class="aide">Aucun message.</p>'}
+  ${t.prospects.length?'<button class="btn" id="eqVider" style="margin-top:12px">Vider le tableau</button>':''}`;
+  r.querySelectorAll('[data-ag]').forEach(c=>c.onclick=()=>{E.agentActif=c.dataset.ag;sauver();vueOuverte=false;fermerTout();majMoteur();if(typeof majAgents==='function')majAgents();changerVue('parler')});
+  r.querySelectorAll('[data-lien]').forEach(l=>l.onclick=e=>{e.preventDefault();ouvrirLien(l.dataset.lien)});
+  const v=r.querySelector('#eqVider');if(v)v.onclick=()=>{if(v.dataset.ok){sauverT({n:0,prospects:[],messages:[]});remplir(r)}else{v.dataset.ok=1;v.textContent='Toucher encore pour confirmer'}}}
+function ouvrirTableau(){vueOuverte=true;libre('',r=>remplir(r))}
+window.EQUIPE={ouvrirTableau};
+if(window.OUTILS_PLUS)OUTILS_PLUS.push({id:'equipe',ico:'📋',nom:'Tableau de l\'équipe start-up',ouvrir:ouvrirTableau});
+/* bouton dans l'onglet Agents, et emblème devant chaque nom */
+if(typeof majAgents==='function'){const _maj=majAgents;majAgents=function(){_maj.apply(this,arguments);const p=document.getElementById('pAgents');if(!p)return;
+  if(!p.querySelector('#eqBtn')){const b=document.createElement('button');b.className='btn p';b.id='eqBtn';b.style.margin='6px 0 12px';b.textContent='📋 Tableau de l\'équipe start-up';b.onclick=ouvrirTableau;const h=p.querySelector('h1');if(h&&h.nextElementSibling)h.nextElementSibling.after(b);else p.prepend(b)}
+  p.querySelectorAll('.ag > b').forEach(b=>{const a=E.agents.find(x=>x.nom===b.textContent);const em=a&&(a.emoji||(typeof emblemeAgent==='function'?emblemeAgent(a):''));if(em&&!b.dataset.em){b.dataset.em=1;b.textContent=em+' '+b.textContent}})}}
+})();
