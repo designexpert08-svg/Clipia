@@ -12,6 +12,7 @@ import { chat } from '../providers/gateway.js';
 import { OUTILS, catalogueOutils, creerProjet, AgentError } from './tools.js';
 import { DATA_DIR, ROOT } from '../lib/env.js';
 import { store } from '../lib/store.js';
+import * as postes from '../noyau/postes.js';
 
 export const SKILLS_DIR = path.join(DATA_DIR, 'skills');
 fs.mkdirSync(SKILLS_DIR, { recursive: true });
@@ -90,6 +91,14 @@ export async function lancerAgent({ projet, demande, provider, model, skills = [
   for (let i = 0; i < maxEtapes; i++) {
     onEvent({ type: 'reflexion', etape: i + 1, total: maxEtapes });
 
+    // Instructions données en direct depuis l'écran de l'agent (ou WhatsApp) : prioritaires.
+    const enDirect = postes.instructionsPourContexte('developpeur');
+    if (enDirect) {
+      if (historique.at(-1)?.role === 'user') historique.at(-1).content += '\n\n' + enDirect;
+      else historique.push({ role: 'user', content: enDirect });
+      onEvent({ type: 'message', texte: 'Instructions en direct prises en compte.' });
+    }
+
     let r;
     try {
       r = await chat(provider, {
@@ -123,7 +132,7 @@ export async function lancerAgent({ projet, demande, provider, model, skills = [
     if (!outil) resultat = `Outil inconnu : ${action.outil}. Outils disponibles : ${Object.keys(OUTILS).join(', ')}`;
     else {
       onEvent({ type: 'outil', outil: action.outil, parametres: resume_params(action.parametres) });
-      try { resultat = await outil.run(action.parametres || {}, { projet: nomProjet }); }
+      try { resultat = await outil.run(action.parametres || {}, { projet: nomProjet, agent: 'developpeur' }); }
       catch (e) { resultat = `ERREUR : ${e.message}`; }
     }
 
