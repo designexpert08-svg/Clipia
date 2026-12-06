@@ -1,38 +1,41 @@
 'use strict';
 /* Clipia X10 — sphère animée (logo vivant) et présentation à l'ouverture.
-   Tout est dessiné en direct : aucun fichier vidéo à télécharger. */
+   Tout est dessiné en direct : aucun fichier vidéo à télécharger.
+   Déroulé : la sphère apparaît, tourne lentement au milieu de bulles qui flottent,
+   et bat doucement, comme un cœur, pendant qu'elle se présente. */
 (function(){
 const TAU=Math.PI*2;
-/* points répartis régulièrement sur une sphère (spirale de Fibonacci) */
-const NB=900,PTS=[];let _g=7;const alea=()=>(_g=(_g*16807)%2147483647)/2147483647;
+let _g=7;const alea=()=>(_g=(_g*16807)%2147483647)/2147483647;
+const lisse=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+
+/* points de la sphère (spirale de Fibonacci légèrement désordonnée, en volume) */
+const NB=900,PTS=[];
 for(let i=0;i<NB;i++){const y=1-2*(i+.5)/NB,r=Math.sqrt(1-y*y),a=i*2.399963+alea()*.9,k=.72+.28*Math.sqrt(alea()),yy=y+(alea()-.5)*.04;PTS.push([Math.cos(a)*r*k,yy*k,Math.sin(a)*r*k,alea()])}
 const ETOILES=[[-.27,-.44,1],[-.06,-.40,.8],[-.36,-.10,.9],[.45,-.03,.8],[-.29,.02,.7],[-.10,.19,1],[.13,.25,.9],[.02,.34,.8],[-.10,.42,.9]];
-const BULLES=Array.from({length:16},(_,i)=>({x:Math.random(),y:Math.random(),r:.012+Math.random()*.035,v:.008+Math.random()*.02,p:Math.random()*TAU}));
 
 function etoile(c,x,y,s,a){c.save();c.globalAlpha=a;c.strokeStyle='#f4fff0';c.lineWidth=Math.max(1,s*.12);c.beginPath();c.moveTo(x-s,y);c.lineTo(x+s,y);c.moveTo(x,y-s);c.lineTo(x,y+s);c.stroke();
   const g=c.createRadialGradient(x,y,0,x,y,s*.5);g.addColorStop(0,'#ffffff');g.addColorStop(1,'rgba(200,255,170,0)');c.fillStyle=g;c.beginPath();c.arc(x,y,s*.5,0,TAU);c.fill();c.restore()}
 function noeud(c,x,y,s){const g=c.createRadialGradient(x,y,0,x,y,s);g.addColorStop(0,'rgba(220,255,230,.95)');g.addColorStop(.25,'rgba(90,240,160,.55)');g.addColorStop(1,'rgba(60,220,140,0)');c.fillStyle=g;c.beginPath();c.arc(x,y,s,0,TAU);c.fill()}
-function anneau(c,cx,cy,rx,ry,rot,coul,larg,alpha){c.save();c.globalAlpha=alpha;c.translate(cx,cy);c.rotate(rot);c.strokeStyle=coul;c.lineWidth=larg;c.shadowColor=typeof coul==='string'?coul:'#3ddc97';c.shadowBlur=larg*3;c.beginPath();c.ellipse(0,0,rx,ry,0,0,TAU);c.stroke();c.restore()}
+function anneau(c,cx,cy,rx,ry,rot,coul,larg,alpha){c.save();c.globalAlpha*=alpha;c.translate(cx,cy);c.rotate(rot);c.strokeStyle=coul;c.lineWidth=larg;c.shadowColor='#3ddc97';c.shadowBlur=larg*3;c.beginPath();c.ellipse(0,0,rx,ry,0,0,TAU);c.stroke();c.restore()}
 function surAnneau(cx,cy,rx,ry,rot,a){const x=Math.cos(a)*rx,y=Math.sin(a)*ry;return[cx+x*Math.cos(rot)-y*Math.sin(rot),cy+x*Math.sin(rot)+y*Math.cos(rot)]}
 
-/* dessine la sphère centrée en (cx,cy), de rayon de référence R, à l'instant t (secondes) */
+/* dessine la sphère centrée en (cx,cy), de rayon de référence R, à l'instant t (secondes).
+   o.angle : rotation de la sphère ; o.bat : battement 0→1 (gonfle et illumine) */
 function dessiner(c,cx,cy,R,t,o){
-  o=o||{};const parle=o.parle||0;const puls=1+parle*.045*Math.sin(t*11)+.012*Math.sin(t*1.7);
+  o=o||{};const bat=o.bat||0;
   // halo
-  let g=c.createRadialGradient(cx,cy,0,cx,cy,R*1.05);g.addColorStop(0,'rgba(225,80,190,'+(.75+parle*.25)+')');g.addColorStop(.3,'rgba(160,50,170,.5)');g.addColorStop(.55,'rgba(90,30,130,.3)');g.addColorStop(1,'rgba(40,20,90,0)');
+  let g=c.createRadialGradient(cx,cy,0,cx,cy,R*1.05);g.addColorStop(0,'rgba(225,80,190,'+(.72+bat*.28)+')');g.addColorStop(.3,'rgba(160,50,170,.5)');g.addColorStop(.55,'rgba(90,30,130,.3)');g.addColorStop(1,'rgba(40,20,90,0)');
   c.fillStyle=g;c.beginPath();c.arc(cx,cy,R*1.05,0,TAU);c.fill();
-  // anneau extérieur (cyan)
+  // anneau extérieur (cyan) et anneau vert
   const ge=c.createLinearGradient(cx-R,cy-R,cx+R,cy+R);ge.addColorStop(0,'#2bb3a8');ge.addColorStop(.5,'#5fe6e0');ge.addColorStop(1,'#2a9fc0');
   anneau(c,cx,cy+R*.02,R*1.0,R*1.02,0,ge,Math.max(1.2,R*.007),.9);
-  // anneau vert
   anneau(c,cx+R*.03,cy+R*.05,R*.81,R*.74,.05,'#36d98f',Math.max(1.5,R*.011),.95);
   // particules de la sphère
-  const ay=t*.35,ax=.35,ca=Math.cos(ay),sa=Math.sin(ay),cb=Math.cos(ax),sb=Math.sin(ax),rs=R*.6*puls,L=[];
-  for(const p of PTS){let x=p[0]*ca+p[2]*sa,z=-p[0]*sa+p[2]*ca,y=p[1]*cb-z*sb;z=p[1]*sb+z*cb;
-    const j=1+parle*.06*Math.sin(t*9+p[3]*TAU);L.push([cx+x*rs*j,cy+y*rs*j,z,p[3]])}
+  const ay=o.angle===undefined?t*.35:o.angle,ca=Math.cos(ay),sa=Math.sin(ay),cb=Math.cos(.35),sb=Math.sin(.35),rs=R*.6*(1+bat*.07),L=[];
+  for(const p of PTS){let x=p[0]*ca+p[2]*sa,z=-p[0]*sa+p[2]*ca,y=p[1]*cb-z*sb;z=p[1]*sb+z*cb;L.push([cx+x*rs,cy+y*rs,z,p[3]])}
   L.sort((a,b)=>a[2]-b[2]);
   for(const q of L){const d=(q[2]+1)/2,s=Math.max(.6,R*(.006+.011*d)),a=.25+.75*d,tw=.8+.2*Math.sin(t*3+q[3]*20);
-    c.fillStyle=`rgba(${235+20*d|0},${90+60*d|0},${210+20*d|0},${(a*tw).toFixed(3)})`;c.beginPath();c.arc(q[0],q[1],s,0,TAU);c.fill()}
+    c.fillStyle=`rgba(${235+20*d|0},${90+60*d+bat*30|0},${210+20*d|0},${Math.min(1,a*tw+bat*.15).toFixed(3)})`;c.beginPath();c.arc(q[0],q[1],s,0,TAU);c.fill()}
   // anneau incliné qui traverse la sphère
   const rot=-.55+.04*Math.sin(t*.6);
   anneau(c,cx+R*.02,cy,R*.84,R*.42,rot,'#3ec9a0',Math.max(1.2,R*.008),.85);
@@ -44,18 +47,13 @@ function dessiner(c,cx,cy,R,t,o){
   ETOILES.forEach(([x,y,k],i)=>etoile(c,cx+x*R*1.5,cy+y*R*1.5,R*.05*k,o.fixe?.9:.45+.55*Math.abs(Math.sin(t*1.3+i*1.7))));
 }
 
-/* bulles qui flottent en fond */
-function bulles(c,w,h,t){for(const b of BULLES){const y=((b.y-t*b.v)%1+1)%1,x=b.x+.015*Math.sin(t*.5+b.p),r=b.r*Math.min(w,h);
-  const g=c.createRadialGradient(x*w-r*.3,y*h-r*.3,r*.1,x*w,y*h,r);g.addColorStop(0,'rgba(120,110,200,.35)');g.addColorStop(1,'rgba(40,35,100,.15)');
-  c.fillStyle=g;c.strokeStyle='rgba(140,130,230,.25)';c.lineWidth=1;c.beginPath();c.arc(x*w,y*h,r,0,TAU);c.fill();c.stroke()}}
-
 function fond(c,w,h){const g=c.createRadialGradient(w/2,h*.42,0,w/2,h*.42,Math.max(w,h)*.75);g.addColorStop(0,'#1a1450');g.addColorStop(.55,'#0c0b2c');g.addColorStop(1,'#05061a');c.fillStyle=g;c.fillRect(0,0,w,h)}
 
 /* titre « CLIPIA X10 » sous la sphère */
 function titre(c,cx,y,taille){c.save();c.textAlign='left';c.textBaseline='alphabetic';c.font=`800 ${taille}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;
   const esp=taille*.22,m1='CLIPIA',m2='X10',lg=s=>[...s].reduce((a,ch)=>a+c.measureText(ch).width+esp,0)-esp,w1=lg(m1),w2=lg(m2),blanc=taille*.55,tot=w1+blanc+w2;
   let x=cx-tot/2;c.fillStyle='#f2f3ff';for(const ch of m1){c.fillText(ch,x,y);x+=c.measureText(ch).width+esp}
-  x+=blanc-esp+esp;const x0=x,gr=c.createLinearGradient(x0,0,x0+w2,0);gr.addColorStop(0,'#3d6bff');gr.addColorStop(.5,'#7a5cff');gr.addColorStop(1,'#b44dff');c.fillStyle=gr;
+  x+=blanc;const x0=x,gr=c.createLinearGradient(x0,0,x0+w2,0);gr.addColorStop(0,'#3d6bff');gr.addColorStop(.5,'#7a5cff');gr.addColorStop(1,'#b44dff');c.fillStyle=gr;
   for(const ch of m2){c.fillText(ch,x,y);x+=c.measureText(ch).width+esp}c.restore()}
 
 /* image fixe du logo (pour les icônes) */
@@ -67,37 +65,53 @@ window.ClipiaSphere={dessiner,logo,titre,fond};
 /* ── présentation à l'ouverture ───────────────────────────────────────── */
 const etat=()=>{try{return E}catch(e){return null}};
 const PHRASE="Bonjour, je suis Clipia, ton assistant personnel. Je suis là pour t'aider à créer toutes tes idées.";
-const MORCEAUX=["Bonjour, je suis Clipia,","ton assistant personnel.","Je suis là pour t'aider","à créer toutes tes idées."];
-function intro(){
-  if(window.__clipiaSansIntro||/[?&]intro=0/.test(location.search))return;
-  try{if(sessionStorage.getItem('clipia.intro'))return;sessionStorage.setItem('clipia.intro','1')}catch(e){}
+const MORCEAUX=["Bonjour, je suis Clipia,","ton assistant personnel.","Je suis là pour t'aider","à créer toutes tes idées."],PAS=1.55;
+/* battement de cœur : « poum-poum » toutes les 0,85 s */
+const battement=s=>{const p=(s%.85)/.85;return Math.exp(-Math.pow((p-.08)/.05,2))+.6*Math.exp(-Math.pow((p-.3)/.05,2))};
+function intro(force){
+  if(force!==true){if(window.__clipiaSansIntro||/[?&]intro=0/.test(location.search))return;
+  try{if(sessionStorage.getItem('clipia.intro'))return;sessionStorage.setItem('clipia.intro','1')}catch(e){}}
+  if(document.getElementById('intro'))return;
   const d=document.createElement('div');d.id='intro';
-  d.style.cssText='position:fixed;inset:0;z-index:100;background:#05061a;transition:opacity .6s;cursor:pointer;touch-action:manipulation';
+  d.style.cssText='position:fixed;inset:0;z-index:100;background:#05061a;transition:opacity .7s;cursor:pointer;touch-action:manipulation';
   d.innerHTML='<canvas style="position:absolute;inset:0;width:100%;height:100%"></canvas><div id="introSous" style="position:absolute;left:24px;right:24px;text-align:center;color:#eef0ff;font:500 clamp(17px,4.6vw,24px)/1.45 system-ui,sans-serif;min-height:3em"></div><div id="introAide" style="position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 26px);text-align:center;color:#a9afd6;letter-spacing:3px;font:400 14px system-ui,sans-serif">Touchez pour passer</div>';
   document.body.appendChild(d);
   const cv=d.querySelector('canvas'),c=cv.getContext('2d'),sous=d.querySelector('#introSous'),aide=d.querySelector('#introAide');
-  let W=0,H=0,dpr=1,fini=false,debut=performance.now(),parleDepuis=0,aParle=false,niveau=0;
+  let W=0,H=0,dpr=1,fini=false,debut=performance.now(),parleDepuis=0,aParle=false,niv=0,dern=0;
   const taille=()=>{dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr};taille();addEventListener('resize',taille);
+  /* bulles qui flottent dans tous les sens ; certaines passent devant la sphère */
+  const BUL=Array.from({length:34},()=>{const a=Math.random()*TAU,v=.006+Math.random()*.018;return{x:Math.random(),y:Math.random(),vx:Math.cos(a)*v,vy:Math.sin(a)*v-.006,r:.01+Math.pow(Math.random(),2)*.05,z:Math.random(),p:Math.random()*TAU}});
+  function bulle(b,t){const m=Math.min(W,H),r=b.r*m,x=b.x*W+Math.sin(t*.6+b.p)*m*.012,y=b.y*H+Math.cos(t*.5+b.p)*m*.01;
+    c.save();c.globalAlpha=.55+.45*b.z;const g=c.createRadialGradient(x-r*.35,y-r*.4,r*.05,x,y,r);g.addColorStop(0,'rgba(150,140,230,.55)');g.addColorStop(.6,'rgba(55,50,130,.35)');g.addColorStop(1,'rgba(30,28,85,.25)');
+    c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();c.strokeStyle='rgba(150,140,240,.35)';c.lineWidth=1;c.stroke();c.restore()}
+  function bouger(dt){for(const b of BUL){b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.x<-.12)b.x=1.12;if(b.x>1.12)b.x=-.12;if(b.y<-.12)b.y=1.12;if(b.y>1.12)b.y=-.12}}
   const parleMaintenant=()=>{try{if(window.speechSynthesis&&speechSynthesis.speaking)return true}catch(e){}return !!(etat()&&etat().parle)};
-  const boucle=now=>{if(fini)return;const t=(now-debut)/1000;c.setTransform(dpr,0,0,dpr,0,0);fond(c,W,H);bulles(c,W,H,t);
-    const vise=parleMaintenant()?1:0;niveau+=(vise-niveau)*.12;
-    const R=Math.min(W*.42,H*.24),cy=H*.40,apparition=Math.min(1,t/1.2);c.globalAlpha=apparition;
-    dessiner(c,W/2,cy,R*(.85+.15*apparition),t,{parle:niveau});titre(c,W/2,cy+R*1.38,Math.min(W*.11,52));c.globalAlpha=1;
+  const boucle=now=>{if(fini)return;const t=(now-debut)/1000,dt=Math.min(.05,(now-(dern||now))/1000);dern=now;bouger(dt);
+    c.setTransform(dpr,0,0,dpr,0,0);fond(c,W,H);
+    const R=Math.min(W*.42,H*.24),cy=H*.40,app=lisse(t/1.6);
+    let s=-1;if(parleDepuis)s=(now-parleDepuis)/1000;
+    const enParole=parleMaintenant()||(s>=0&&s<MORCEAUX.length*PAS);niv+=((enParole?1:0)-niv)*.08;
+    const bat=niv*battement(Math.max(0,s));
+    BUL.filter(b=>b.z<.7).forEach(b=>bulle(b,t));
+    c.globalAlpha=app;dessiner(c,W/2,cy,R*(.7+.3*app)*(1+bat*.035),t,{angle:t*.3,bat});
+    titre(c,W/2,cy+R*1.38,Math.min(W*.11,52));c.globalAlpha=1;
+    BUL.filter(b=>b.z>=.7).forEach(b=>bulle(b,t));
     sous.style.top=(cy+R*1.62)+'px';
-    // sous-titres au rythme de la voix (ou d'une lecture normale sans voix)
-    if(parleDepuis){const s=(now-parleDepuis)/1000,i=Math.min(MORCEAUX.length-1,Math.floor(s/1.55));
+    // sous-titres au rythme de la voix
+    if(s>=0){const i=Math.min(MORCEAUX.length-1,Math.floor(s/PAS));
       const txt=MORCEAUX.slice(0,i+1).join(' ').replace(/^(.*?[.]) /,'');if(sous.textContent!==txt)sous.textContent=txt;
-      if(s>MORCEAUX.length*1.55+1.6&&!parleMaintenant())fermer()}
+      if(s>MORCEAUX.length*PAS+1.6&&!parleMaintenant())fermer()}
     requestAnimationFrame(boucle)};
   requestAnimationFrame(boucle);
   function dire(){if(aParle)return;aParle=true;parleDepuis=performance.now();
     try{if(etat()&&etat().voixActive===false)return;if(typeof parler==='function')parler(PHRASE,{force:true});else if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(PHRASE);u.lang='fr-FR';speechSynthesis.speak(u)}}catch(e){}}
   function fermer(){if(fini)return;fini=true;try{if(typeof stopParole==='function')stopParole();else if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}
-    d.style.opacity='0';setTimeout(()=>d.remove(),650)}
-  // dans l'appli Android la voix part toute seule ; dans un navigateur elle peut demander un premier toucher
-  setTimeout(()=>{dire();setTimeout(()=>{if(!fini&&!parleMaintenant()&&!(etat()&&etat().voixActive===false)&&!window.ClipiaAndroid){aParle=false;parleDepuis=0;sous.textContent='';aide.textContent='Touchez pour m’écouter'}},1500)},900);
+    d.style.opacity='0';setTimeout(()=>d.remove(),750)}
+  // elle se présente une fois apparue ; dans un navigateur la voix peut demander un premier toucher
+  setTimeout(()=>{dire();setTimeout(()=>{if(!fini&&!parleMaintenant()&&!(etat()&&etat().voixActive===false)&&!window.ClipiaAndroid){aParle=false;parleDepuis=0;sous.textContent='';aide.textContent='Touchez pour m’écouter'}},1500)},1800);
   d.addEventListener('click',()=>{if(!aParle&&aide.textContent!=='Touchez pour passer'){aide.textContent='Touchez pour passer';dire();return}fermer()});
-  setTimeout(fermer,20000);
+  setTimeout(fermer,22000);
 }
+window.ClipiaSphere.intro=()=>intro(true);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',intro);else intro();
 })();
