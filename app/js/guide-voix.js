@@ -43,8 +43,8 @@ const FAIT={
 let minuteur=null,etape=-1,dejaDit={};
 let attenteDire=null;
 function dire(t){if(!actif())return;clearTimeout(attenteDire);
-  /* on attend la fin de l'intro (la sphère se présente d'abord) */
-  if(document.getElementById('intro')){attenteDire=setTimeout(()=>dire(t),500);return}
+  /* on attend la fin de l'intro et du diaporama de présentation (la sphère se présente d'abord) */
+  if(document.getElementById('intro')||document.getElementById('diapo')){attenteDire=setTimeout(()=>dire(t),500);return}
   try{stopParole()}catch(e){}attenteDire=setTimeout(()=>{try{parler(t)}catch(e){}},350)}
 function suivante(n){const b=A.querySelector('#aSuiv');if(etape===n&&A.classList.contains('on')&&b)b.click()}
 function barre(n,texte){const co=A.querySelector('.corps');if(!co)return;let d=A.querySelector('#guideBarre');
