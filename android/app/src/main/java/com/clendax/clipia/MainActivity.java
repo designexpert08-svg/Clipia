@@ -16,6 +16,9 @@ import android.provider.ContactsContract;
 import android.provider.Settings;
 import android.telephony.SmsManager;
 import androidx.core.content.FileProvider;
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
+import androidx.core.content.ContextCompat;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
@@ -579,6 +582,43 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public int pont() { return VERSION_PONT; }
+
+        /** Empreinte ou visage disponibles ? « ok », « aucune » (rien d'enregistré dans le téléphone) ou « non ». */
+        @JavascriptInterface
+        public String biometrieDispo(final String cle) {
+            if (!autorise(cle)) return "non";
+            int r = BiometricManager.from(MainActivity.this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK);
+            if (r == BiometricManager.BIOMETRIC_SUCCESS) return "ok";
+            if (r == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) return "aucune";
+            return "non";
+        }
+
+        /** Demande l'empreinte ou le visage. Résultat rendu à la page par __clipiaBio(id, etat, message) : ok, annule, echec, erreur. */
+        @JavascriptInterface
+        public void biometrie(final String cle, final String id, final String titre, final String sousTitre) {
+            if (!autorise(cle)) return;
+            principal.post(() -> {
+                try {
+                    BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
+                        .setTitle(titre == null || titre.isEmpty() ? "Clipia" : titre)
+                        .setSubtitle(sousTitre == null ? "" : sousTitre)
+                        .setNegativeButtonText("Utiliser mon mot de passe")
+                        .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                        .build();
+                    BiometricPrompt bp = new BiometricPrompt(MainActivity.this, ContextCompat.getMainExecutor(MainActivity.this), new BiometricPrompt.AuthenticationCallback() {
+                        @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { versJs("window.__clipiaBio&&__clipiaBio(" + texteJs(id) + ",'ok','')"); }
+                        @Override public void onAuthenticationError(int code, CharSequence msg) {
+                            String etat = (code == BiometricPrompt.ERROR_NEGATIVE_BUTTON || code == BiometricPrompt.ERROR_USER_CANCELED || code == BiometricPrompt.ERROR_CANCELED) ? "annule" : "erreur";
+                            versJs("window.__clipiaBio&&__clipiaBio(" + texteJs(id) + "," + texteJs(etat) + "," + texteJs(msg == null ? "" : msg.toString()) + ")");
+                        }
+                        @Override public void onAuthenticationFailed() { versJs("window.__clipiaBioEssai&&__clipiaBioEssai(" + texteJs(id) + ")"); }
+                    });
+                    bp.authenticate(info);
+                } catch (Exception e) {
+                    versJs("window.__clipiaBio&&__clipiaBio(" + texteJs(id) + ",'erreur'," + texteJs(String.valueOf(e.getMessage())) + ")");
+                }
+            });
+        }
 
         @JavascriptInterface
         public boolean voixNative() { return true; }

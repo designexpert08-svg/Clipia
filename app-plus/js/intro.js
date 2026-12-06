@@ -72,7 +72,8 @@ const MORCEAUX=["Bonjour, je suis Clipia,","ton assistant personnel.","Je suis l
 /* battement de cœur : « poum-poum » toutes les 0,85 s */
 const battement=s=>{const p=(s%.85)/.85;return Math.exp(-Math.pow((p-.08)/.05,2))+.6*Math.exp(-Math.pow((p-.3)/.05,2))};
 function intro(force){
-  if(force!==true){if(window.__clipiaSansIntro||/[?&]intro=0/.test(location.search))return;
+  if(force!==true){if(window.__clipiaVerrou)return;   // l'appli est verrouillée : l'intro viendra après le déverrouillage
+    if(window.__clipiaSansIntro||/[?&]intro=0/.test(location.search))return;
   try{if(sessionStorage.getItem('clipia.intro'))return;sessionStorage.setItem('clipia.intro','1')}catch(e){}}
   if(document.getElementById('intro'))return;
   const d=document.createElement('div');d.id='intro';
@@ -124,5 +125,6 @@ function intro(force){
   setTimeout(fermer,22000);
 }
 window.ClipiaSphere.intro=()=>intro(true);
+window.ClipiaSphere.introAuto=()=>intro();
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',intro);else intro();
 })();
