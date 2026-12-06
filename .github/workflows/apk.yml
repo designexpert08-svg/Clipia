@@ -10,7 +10,7 @@ on:
       - '.github/workflows/apk.yml'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: apk
@@ -129,43 +129,6 @@ jobs:
           echo "taille=$TAILLE"      >> "$GITHUB_OUTPUT"
           echo "somme=$SOMME"        >> "$GITHUB_OUTPUT"
           echo "APK : $NOM ($TAILLE)"
-
-      - name: Mettre a jour liens.json
-        run: |
-          python3 - <<'PY'
-          import json, os
-          nom    = os.environ['NOM']
-          taille = os.environ['TAILLE'].replace('M', ' Mo').replace('K', ' Ko')
-          with open('liens.json', encoding='utf-8') as f:
-              d = json.load(f)
-          d['fichiers']['android'] = {
-              'nom': nom,
-              'url': 'telechargements/' + nom,
-              'taille': taille,
-              'sha256': os.environ['SOMME'],
-          }
-          with open('liens.json', 'w', encoding='utf-8') as f:
-              json.dump(d, f, ensure_ascii=False, indent=2)
-              f.write('\n')
-          print('liens.json mis a jour :', nom)
-          PY
-        env:
-          NOM: ${{ steps.apk.outputs.nom }}
-          TAILLE: ${{ steps.apk.outputs.taille }}
-          SOMME: ${{ steps.apk.outputs.somme }}
-
-      - name: Publier l'APK dans le depot
-        run: |
-          git config user.name  "Atelier Clipia"
-          git config user.email "actions@github.com"
-          git add telechargements/${{ steps.apk.outputs.nom }} liens.json
-          if git diff --cached --quiet; then
-            echo "Rien de nouveau a publier."
-          else
-            git commit -m "APK Android ${{ steps.apk.outputs.version }} (compilation automatique)"
-            git pull --rebase origin main
-            git push origin HEAD:main
-          fi
 
       - name: Garder l'APK en piece jointe de la compilation
         uses: actions/upload-artifact@v4
