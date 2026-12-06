@@ -20,8 +20,10 @@
 #  dans l'interface de Clipia, ou dans /opt/clipia-config/.env (puis : cd /opt/clipia/source/deploiement/aws && sudo docker compose -f docker-compose.aws.yml up -d).
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
-DEPOT="${CLIPIA_DEPOT:-https://github.com/fabriceclin02-glitch/clipia.git}"
-BRANCHE="${CLIPIA_BRANCHE:-main}"
+# Dépôt et branche : variable d'environnement, sinon /opt/clipia-config/.env, sinon le dépôt officiel.
+lire_env() { grep -s "^$1=" /opt/clipia-config/.env | tail -1 | cut -d= -f2-; }
+DEPOT="${CLIPIA_DEPOT:-$(lire_env CLIPIA_DEPOT)}"; DEPOT="${DEPOT:-https://github.com/designexpert08-svg/Clipia.git}"
+BRANCHE="${CLIPIA_BRANCHE:-$(lire_env CLIPIA_BRANCHE)}"; BRANCHE="${BRANCHE:-main}"
 DOSSIER=/opt/clipia
 ICI_AWS="$DOSSIER/source/deploiement/aws"
 dire() { echo "[clipia] $*" | tee /dev/console 2>/dev/null || echo "[clipia] $*"; }
@@ -43,6 +45,8 @@ fi
 # 2. Code de Clipia (copie légère, sans les vidéos de démonstration)
 dire "Téléchargement de Clipia…"
 if [ -d "$DOSSIER/.git" ]; then
+  # un serveur installé depuis un autre dépôt suit désormais celui choisi ci-dessus
+  [ "$(git -C "$DOSSIER" remote get-url origin)" = "$DEPOT" ] || { dire "Dépôt : $DEPOT"; git -C "$DOSSIER" remote set-url origin "$DEPOT"; }
   git -C "$DOSSIER" fetch --depth 1 origin "$BRANCHE" && git -C "$DOSSIER" checkout -B "$BRANCHE" FETCH_HEAD
 else
   git clone --depth 1 --branch "$BRANCHE" --filter=blob:none --sparse "$DEPOT" "$DOSSIER"

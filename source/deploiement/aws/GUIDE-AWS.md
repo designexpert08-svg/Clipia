@@ -64,7 +64,7 @@ En haut à droite de la console, choisissez **Europe (Paris) eu-west-3**. Gardez
 
    ```bash
    #!/bin/bash
-   curl -fsSL https://raw.githubusercontent.com/fabriceclin02-glitch/clipia/main/source/deploiement/aws/installer.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/designexpert08-svg/Clipia/main/source/deploiement/aws/installer.sh | bash
    ```
 
 9. Touchez **Lancer l'instance**.
@@ -176,3 +176,38 @@ Ce que tu vois : dans l'appli, liste des agents → bouton 🖥 → l'écran de 
 - L'écran en direct et les actions demandent le jeton propre à chaque machine, et passent par HTTPS.
 - Les agents utilisent des comptes et des offres gratuites normales. Ils ne créent pas de comptes à répétition pour
   contourner un paiement.
+
+---
+
+## Mettre à jour un serveur déjà installé (sans terminal)
+
+Pour un serveur créé avant le changement de dépôt GitHub : il suit encore l'ancien dépôt. Une seule fois :
+
+1. EC2 → **Instances** → cochez `clipia` → **État de l'instance** → **Arrêter**. Attendez « Arrêté ».
+2. **Actions** → **Paramètres de l'instance** → **Modifier les données utilisateur**. Effacez tout et collez :
+
+   ```
+   Content-Type: multipart/mixed; boundary="//"
+   MIME-Version: 1.0
+
+   --//
+   Content-Type: text/cloud-config; charset="us-ascii"
+
+   cloud_final_modules:
+   - [scripts-user, always]
+
+   --//
+   Content-Type: text/x-shellscript; charset="us-ascii"
+
+   #!/bin/bash
+   while pgrep -f clipia-installer.sh >/dev/null; do sleep 5; done
+   curl -fsSL https://raw.githubusercontent.com/designexpert08-svg/Clipia/main/source/deploiement/aws/installer.sh -o /usr/local/bin/clipia-installer.sh
+   bash /usr/local/bin/clipia-installer.sh
+   --//--
+   ```
+
+3. **Enregistrer**, puis **État de l'instance** → **Démarrer**.
+4. Après 5 à 10 minutes, **Actions** → **Surveiller et dépanner** → **Obtenir le journal système** : les lignes `[clipia]` donnent
+   la nouvelle adresse (l'IP change après un arrêt). Le code d'accès, les clés et les données ne changent pas.
+
+Ensuite, le serveur se met à jour tout seul depuis ce dépôt à chaque démarrage.
