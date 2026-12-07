@@ -42,10 +42,16 @@ const FAIT={
   5:()=>!!(E.pc&&E.pc.url&&E.pc.jeton)};
 
 let minuteur=null,etape=-1,dejaDit={};
-let attenteDire=null;
+let attenteDire=null;const chargeA=Date.now();
+/* la sphère se présente d'abord : écran de verrouillage, intro puis diaporama ; le guide parle après */
+function presentationEnCours(){if(['intro','diapo','verrou'].some(id=>document.getElementById(id)))return true;
+  if(Date.now()-chargeA>90000)return false;   // garde-fou : jamais muet plus d'une minute et demie
+  let introVue=true;try{introVue=!!sessionStorage.getItem('clipia.intro')}catch(e){}
+  if(!introVue&&!window.__clipiaSansIntro&&!/[?&]intro=0/.test(location.search))return true;
+  return !!(window.Diaporama&&Diaporama.aVenir&&Diaporama.aVenir())}
 function dire(t){if(!actif())return;clearTimeout(attenteDire);
   /* on attend la fin de l'intro et du diaporama de présentation (la sphère se présente d'abord) */
-  if(document.getElementById('intro')||document.getElementById('diapo')){attenteDire=setTimeout(()=>dire(t),500);return}
+  if(presentationEnCours()){attenteDire=setTimeout(()=>dire(t),500);return}
   try{stopParole()}catch(e){}attenteDire=setTimeout(()=>{try{parler(t)}catch(e){}},350)}
 function suivante(n){const b=A.querySelector('#aSuiv');if(etape===n&&A.classList.contains('on')&&b)b.click()}
 function barre(n,texte){const co=A.querySelector('.corps');if(!co)return;let d=A.querySelector('#guideBarre');

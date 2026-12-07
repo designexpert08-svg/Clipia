@@ -12,6 +12,8 @@ import subprocess
 import sys
 import time
 
+import librosa
+import numpy as np
 import soundfile as sf
 import torch
 from qwen_tts import Qwen3TTSModel
@@ -23,9 +25,13 @@ SEULES = [x for x in os.environ.get("SEULES", "").split(",") if x]
 if SEULES:
     PHRASES = [p for p in PHRASES if p["id"] in SEULES]
 DESCRIPTION = os.environ.get("DESCRIPTION") or (
-    "Une jeune femme française d'environ trente ans, voix chaleureuse, douce et souriante, très naturelle, "
-    "comme une amie proche qui parle avec enthousiasme et bienveillance ; débit posé, intonations vivantes, "
-    "accent parisien neutre, aucune voix robotique.")
+    "A mature adult French woman in her late thirties, speaking standard Parisian French. "
+    "Warm, calm, medium-low pitched female voice with a rich, slightly husky timbre, like a professional "
+    "audiobook narrator or radio host. Confident, kind and reassuring, relaxed natural pace, smooth intonation. "
+    "Clearly an adult woman: not a child, not a teenager, not high-pitched, not cartoonish.")
+# Voix d'une femme adulte : hauteur médiane visée (Hz). Au-dessus de ~240 Hz, la voix sonne jeune.
+HAUTEUR_MIN, HAUTEUR_MAX, HAUTEUR_CIBLE = 150, 225, 190
+ESSAIS = int(os.environ.get("ESSAIS") or 6)
 REFERENCE = "Bonjour ! Je suis vraiment contente de te rencontrer. On va créer de belles choses ensemble, tu vas voir."
 LANGUE = "French"
 torch.set_num_threads(os.cpu_count() or 4)
@@ -45,9 +51,30 @@ t0 = time.time()
 print(f"[voix] {len(PHRASES)} phrases à enregistrer", flush=True)
 ref = VOIX / "_reference.wav"
 modele = Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign", **OPTS)
-wavs, sr = modele.generate_voice_design(text=REFERENCE, language=LANGUE, instruct=DESCRIPTION)
-sf.write(ref, wavs[0], sr)
-print(f"[voix] voix créée en {time.time() - t0:.0f} s", flush=True)
+
+
+def hauteur(wav, sr):
+    """Hauteur médiane de la voix (Hz)."""
+    y = librosa.resample(np.asarray(wav, dtype=np.float32), orig_sr=sr, target_sr=16000)
+    f0, _, _ = librosa.pyin(y, fmin=70, fmax=500, sr=16000)
+    f0 = f0[~np.isnan(f0)]
+    return float(np.median(f0)) if len(f0) else 999.0
+
+
+meilleure = None
+for essai in range(1, ESSAIS + 1):
+    wavs, sr = modele.generate_voice_design(text=REFERENCE, language=LANGUE, instruct=DESCRIPTION)
+    h = hauteur(wavs[0], sr)
+    print(f"[voix] essai {essai} : hauteur médiane {h:.0f} Hz", flush=True)
+    if meilleure is None or abs(h - HAUTEUR_CIBLE) < abs(meilleure[0] - HAUTEUR_CIBLE):
+        meilleure = (h, wavs[0], sr)
+    if HAUTEUR_MIN <= h <= HAUTEUR_MAX:
+        break
+h, wav, sr = meilleure
+if not HAUTEUR_MIN <= h <= HAUTEUR_MAX:
+    sys.exit(f"[voix] aucune voix de femme adulte trouvée (meilleure : {h:.0f} Hz) : rien n'est remplacé")
+sf.write(ref, wav, sr)
+print(f"[voix] voix choisie : {h:.0f} Hz, créée en {time.time() - t0:.0f} s", flush=True)
 del modele
 gc.collect()
 
@@ -58,9 +85,13 @@ for p in PHRASES:
     t1 = time.time()
     try:
         wavs, sr = modele.generate_voice_clone(text=p["texte"], language=LANGUE, voice_clone_prompt=invite)
+        hp = hauteur(wavs[0], sr)
+        if hp > HAUTEUR_MAX + 35:   # la phrase a dérivé vers une voix trop aiguë : on réessaie une fois
+            wavs, sr = modele.generate_voice_clone(text=p["texte"], language=LANGUE, voice_clone_prompt=invite)
+            hp = hauteur(wavs[0], sr)
         mp3(wavs[0], sr, VOIX / f"{p['id']}.mp3")
         pretes.append(p["id"])
-        print(f"[voix] {p['id']} : {time.time() - t1:.0f} s", flush=True)
+        print(f"[voix] {p['id']} : {time.time() - t1:.0f} s, {hp:.0f} Hz", flush=True)
     except Exception as e:  # noqa: BLE001 - une phrase ratée garde la voix du téléphone
         print(f"[voix] ÉCHEC {p['id']} : {e}", flush=True)
 ref.unlink(missing_ok=True)
