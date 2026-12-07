@@ -49,12 +49,12 @@ jobs:
           docker exec poste pgrep -l xfwm4
           docker exec poste pgrep -l xfce4-panel
           docker exec poste pgrep -l xfdesktop
-          docker exec poste sh -c 'ls ~/Bureau ~/.config/xfce4/panel'
-          mkdir -p capture && docker exec poste import -display :1 -window root /tmp/bureau.png && docker cp poste:/tmp/bureau.png capture/
+          docker exec -u agent poste sh -c 'ls ~/Bureau ~/.config/xfce4/panel'
+          mkdir -p capture && docker exec -u agent poste import -display :1 -window root /tmp/bureau.png && docker cp poste:/tmp/bureau.png capture/
       - name: Capture du bureau
         if: always()
         uses: actions/upload-artifact@v4
         with: { name: bureau-agent, path: capture/, if-no-files-found: ignore }
       - name: Journal en cas d'échec
         if: failure()
-        run: docker logs poste | tail -100; docker exec poste sh -c 'tail -50 /tmp/session.log /tmp/websockify.log /tmp/x11vnc.log' || true
+        run: docker logs poste | tail -100; docker exec poste sh -c 'tail -n 50 /tmp/session.log /tmp/websockify.log /tmp/x11vnc.log' || true
