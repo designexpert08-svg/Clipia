@@ -41,15 +41,15 @@ function liste(){const c=cfg(),pret=!!(c.equipe&&c.jeton)||Object.keys(c.urls||{
     if(window.Avatars)r.querySelectorAll('canvas[data-av]').forEach(x=>{x.width=x.height=68;Avatars.attacher(x,x.dataset.av)});
     r.querySelectorAll('[data-pv]').forEach(x=>x.onclick=()=>voir(x.dataset.pv));r.querySelector('#pvR').onclick=reglages})}
 function reglages(){const c=cfg();
-  libre(`<h2>⚙ Machines des agents</h2><p class="aide" style="margin-top:0">Sur Railway, ouvre le service des machines : l'adresse est dans <b>Settings → Networking</b>, le jeton dans <b>Deploy Logs</b> (ligne « jeton des machines de l'équipe »).</p>
-  <div class="champ"><label>Adresse des machines de l'équipe</label><input type="text" id="mqA" inputmode="url" value="${esc(c.equipe||'')}" placeholder="https://machines-production.up.railway.app"></div>
+  libre(`<h2>⚙ Machines des agents</h2><p class="aide" style="margin-top:0">Sur AWS : EC2 → Instances → <b>clipia-agents</b> → Actions → Surveiller et dépanner → <b>Obtenir le journal système</b>. Tout en bas, les lignes <b>CLIPIA:</b> donnent l'adresse et le jeton. (Sur Railway : Settings → Networking et Deploy Logs.)</p>
+  <div class="champ"><label>Adresse des machines de l'équipe</label><input type="text" id="mqA" inputmode="url" value="${esc(c.equipe||'')}" placeholder="https://13-53-62-7.sslip.io"></div>
   <div class="champ"><label>Jeton des machines</label><input type="password" id="mqJ" value="${esc(c.jeton||'')}" autocomplete="off"></div>
-  <h3 style="margin-top:18px">🧠 Machine de Clipia (le cerveau)</h3><p class="aide" style="margin-top:0">Le service « cerveau » sur Railway : ses modèles libres (Ollama) deviennent un moteur de Clipia et sa voix Qwen devient disponible dans Réglages → Voix.</p>
-  <div class="champ"><label>Adresse de la machine de Clipia</label><input type="text" id="cvA" inputmode="url" value="${esc(CV().url)}" placeholder="https://cerveau-production.up.railway.app"></div>
+  <h3 style="margin-top:18px">🧠 Machine de Clipia (le cerveau)</h3><p class="aide" style="margin-top:0">Laisse vide si Clipia tourne sur la même machine que les agents (c'est le cas sur AWS) : l'adresse et le jeton de l'équipe sont repris. Ses modèles libres (Ollama) deviennent un moteur de Clipia et sa voix Qwen devient disponible dans Réglages → Voix.</p>
+  <div class="champ"><label>Adresse de la machine de Clipia</label><input type="text" id="cvA" inputmode="url" value="${esc(CV().url)}" placeholder="la même que l'équipe"></div>
   <div class="champ"><label>Jeton de la machine de Clipia</label><input type="password" id="cvJ" value="${esc(CV().jeton)}" autocomplete="off"></div>
   <button class="btn" id="mqT">Tester</button> <button class="btn p" id="mqS">Enregistrer</button><p class="aide" id="mqM">Les jetons restent dans ce téléphone.</p>`,r=>{
     const lire=()=>{let a=propre(r.querySelector('#mqA').value);if(a&&!/^https?:\/\//.test(a))a='https://'+a;return{a,j:r.querySelector('#mqJ').value.trim()}};
-    const lireCv=()=>{let a=propre(r.querySelector('#cvA').value);if(a&&!/^https?:\/\//.test(a))a='https://'+a;return{url:a,jeton:r.querySelector('#cvJ').value.trim()}};
+    const lireCv=()=>{let a=propre(r.querySelector('#cvA').value);if(a&&!/^https?:\/\//.test(a))a='https://'+a;const j=r.querySelector('#cvJ').value.trim();if(!a){const e=lire();return{url:e.a,jeton:j||e.j}}return{url:a,jeton:j}};
     r.querySelector('#mqS').onclick=()=>{const {a,j}=lire();const n=cfg();n.equipe=a;n.jeton=j;M.ecrire('postes',n);M.ecrire('cerveau',lireCv());majCle();sauver();toast('Machines enregistrées.');liste()};
     r.querySelector('#mqT').onclick=async()=>{const {a}=lire(),m=r.querySelector('#mqM');m.textContent='Je teste…';
       let h='';if(a){try{const x=await net(a+'/sante',{delai:20000});const j=JSON.parse(x.texte);h+=j.equipe?`<span class="ok">✓ ${j.equipe.length} machines : ${esc(j.equipe.join(', '))}</span>`:'<span class="ok">✓ Machine d\'un seul agent ('+esc(j.agent||'')+')</span>'}catch(e){h+='<span class="ko">Machines des agents injoignables : vérifie l\'adresse (et qu\'elles sont démarrées).</span>'}}
