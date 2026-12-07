@@ -1,7 +1,7 @@
 'use strict';
 /* Clipia X10 — prospection de bout en bout :
-   Pilou (agent d'envoi) reçoit les prospects audités, fait fabriquer une maquette HTML cliquable
-   (photos et vidéos selon l'activité), fait rédiger le mail, le fait vérifier et l'envoie.
+   Caramel (ventes) reçoit les prospects audités ; Bricole fabrique une maquette HTML cliquable
+   (photos et vidéos de Pixel selon l'activité), Plume rédige le mail, Zen le vérifie, Caramel l'envoie.
    + Missions lancées en parallèle (menu à gauche), Dashboard (graphiques, résultats, maquette
    telle que reçue par le client, nouvelles consignes), stratégie de prospection prête à lancer. */
 (()=>{
@@ -18,14 +18,14 @@ const idHex=()=>[...crypto.getRandomValues(new Uint8Array(9))].map(b=>b.toString
 function trouverP(t,at){const id=parseInt(at.id,10);if(id)return t.prospects.find(p=>p.id===id);const n=norm(at.entreprise||at.prospect||'');return n?t.prospects.find(p=>norm(p.entreprise)===n)||t.prospects.find(p=>norm(p.entreprise).includes(n)):null}
 const majTout=()=>{if(window.EQUIPE&&EQUIPE.ouvrirTableau&&document.getElementById('eqVue'))try{EQUIPE.majVue&&EQUIPE.majVue()}catch(e){}if(ECRAN.ouvert)ECRAN.rafraichir()};
 
-/* ═══ PILOU, L'AGENT D'ENVOI ═════════════════════════════════════════════════ */
+/* ═══ STRATÉGIE D'ENVOI ═════════════════════════════════════════════════ */
 const STRATEGIE=`STRATÉGIE DE PROSPECTION CLIPIA (à suivre dans l'ordre, prospect par prospect) :
 1. Filou trouve les entreprises (outil prospecter) : sans site, ou site dépassé.
-2. Hulotte audite chaque site (auditer_site) ; sans site = opportunité directe.
-3. Mimi analyse le métier : ce qui fait perdre du temps ou des clients (ex. agence de location : annonces, photos et vidéos publiées automatiquement, gestion des biens, loyers, impayés, comptabilité).
-4. Bricole conçoit l'OUTIL (pas un simple site) : pages publiques + espace de gestion.
-5. Pilou prend le relais : photos/vidéos (medias), maquette cliquable par Turbo (maquette), mail par Plume, relecture par Zen, envoi (envoyer_prospect).
-6. Pompon suit : lus, réponses, à rappeler, à relancer.
+2. Hulotte audite chaque site (auditer_site) et analyse le métier : ce qui fait perdre du temps ou des clients (ex. agence de location : annonces, photos et vidéos publiées automatiquement, gestion des biens, loyers, impayés, comptabilité). Sans site = opportunité directe.
+3. Bricole conçoit l'OUTIL (pas un simple site) : pages publiques + espace de gestion, puis fabrique la maquette cliquable (maquette) avec les photos et vidéos de Pixel (medias).
+4. Plume rédige le mail, Zen relit et valide.
+5. Caramel envoie (envoyer_prospect), suit les lus, réponses, relances et rendez-vous (suivi_envois).
+6. Léo fait le point dans le groupe Team Clipia.
 Chaque étape est notée dans le tableau (statut + note) et le coéquipier suivant est prévenu.`;
 const GUIDE_MAQUETTE=`MAQUETTE (outil maquette) : un seul fichier HTML complet, autonome, magnifique et crédible, comme un vrai site livré.
 - Le vrai nom de l'entreprise, sa ville, son téléphone et son activité (jamais d'adresse ou d'avis inventés : textes d'exemple marqués « exemple »).
@@ -34,25 +34,7 @@ const GUIDE_MAQUETTE=`MAQUETTE (outil maquette) : un seul fichier HTML complet, 
 - Cliquable : menu qui défile vers les sections, boutons d'action, onglets, et une démo de l'ESPACE DE GESTION adapté au métier (ex. location : biens, locataires, loyers payés / en retard, relances, tableau de bord avec chiffres d'exemple) en JavaScript simple dans la page.
 - Un bandeau discret en bas : « Maquette réalisée pour <entreprise> — proposition ».
 Écris : <outil nom="maquette" entreprise="Nom exact" titre="…"><!doctype html>…</outil>`;
-const PILOU={id:'pilou',nom:'Pilou',emoji:'🐧',yeux:'#5ad1ff',couleur:'#dfe6ff',equipe:'startup',
-  role:'Chargé d\'envoi : reçoit les prospects audités, fait préparer la maquette cliquable, rédige et envoie les mails.',
-  instructions:`Tu es Pilou, le manchot facteur de l'équipe, précis et enthousiaste. Tu reçois les prospects prêts (audités, besoins et solution connus) et tu t'occupes de tout l'envoi :
-1) Lis le tableau et les notes d'audit du prospect. Trouve son e-mail professionnel (tableau, ou recherche_web sur son site / page contact). N'invente JAMAIS une adresse : sans e-mail, mets le statut « a_rappeler » avec son téléphone.
-2) Récupère 4 à 6 photos (et une vidéo si l'activité s'y prête) avec l'outil medias, adaptées à son métier.
-3) Délègue à Turbo la maquette (donne-lui : entreprise, ville, téléphone, activité, problèmes de l'audit, solution de Bricole, liens des photos/vidéo). Turbo l'enregistre avec l'outil maquette.
-4) Délègue à Plume le mail : court (8 lignes max), personnel, 2 ou 3 constats concrets de l'audit, le bénéfice principal, et une invitation à découvrir la maquette. Pas de pression, pas de fausse promesse.
-5) Délègue à Zen la relecture. 6) Envoie avec envoyer_prospect. Le lien de la maquette et la mention de refus sont ajoutés automatiquement.
-7) Note tout dans le tableau et préviens Pompon pour le suivi.`,
-  outils:['tableau','medias','maquette','envoyer_prospect','deleguer','recherche_web','memoire'],sousAgents:['Turbo','Pixel','Plume','Zen'],
-  voix:{nom:'',vitesse:1.05,hauteur:1.1,style:'vive, précise et joyeuse'}};
-{let m=false;const x=E.agents.find(a=>a.id==='pilou');
-  if(!x){const p=JSON.parse(JSON.stringify(PILOU));p.instructions+=' Tu fais partie de l\'équipe start-up de Clipia. Tout le travail passe par le tableau d\'équipe. Tu restes honnête : tu n\'inventes jamais un fait, un chiffre ou une adresse.';E.agents.push(p);m=true}
-  else PILOU.outils.forEach(o=>{if(!x.outils.includes(o)){x.outils.push(o);m=true}});
-  const leo=E.agents.find(a=>a.id==='leo');if(leo&&!leo.sousAgents.includes('Pilou')){leo.sousAgents.push('Pilou');m=true}
-  [['turbo',['maquette','medias']],['pixel',['medias','maquette']],['pompon',['suivi_envois']],['caramel',['suivi_envois']]].forEach(([id,os])=>{const a=E.agents.find(y=>y.id===id);if(a)os.forEach(o=>{if(!a.outils.includes(o)){a.outils.push(o);m=true}})});
-  if(window.EQUIPE_STARTUP&&!EQUIPE_STARTUP.find(a=>a.id==='pilou'))EQUIPE_STARTUP.push(PILOU);
-  if(window.Avatars)Avatars.COULEURS.pilou=PILOU.couleur;
-  if(m)sauver()}
+/* L'ancien agent d'envoi (Pilou) est fondu dans Caramel : voir equipe.js (équipe de 8). */
 
 /* ═══ OUTILS ════════════════════════════════════════════════════════════════ */
 ['medias','maquette','envoyer_prospect','suivi_envois'].forEach(o=>{if(!TOUS_OUTILS.includes(o))TOUS_OUTILS.push(o)});
@@ -197,7 +179,7 @@ executer=async function(a,ctx){
 const _systeme=systeme;
 systeme=function(agent,prof,voix){let s=_systeme(agent,prof,voix);
   if(agent&&agent.equipe==='startup'){
-    if(agent.id==='leo'||agent.id==='pilou')s+='\n'+STRATEGIE;
+    if(agent.id==='leo'||agent.id==='caramel')s+='\n'+STRATEGIE;
     if(agent.outils.includes('maquette'))s+='\n'+GUIDE_MAQUETTE;}
   return s};
 function journal(id,texte,ag){const l=MISS(),m=l.find(x=>x.id===id);if(!m)return;m.journal.push({q:Date.now(),t:texte.slice(0,400),ag:ag||''});if(m.journal.length>300)m.journal.splice(0,m.journal.length-300);sauverM(l);if(ECRAN.ouvert)ECRAN.rafraichir(true)}
@@ -286,7 +268,7 @@ function remplirJournal(j){const m=MISS().find(x=>x.id===ECRAN.arg);if(!m)return
 const SEL_AGENTS=(sel)=>E.agents.filter(a=>a.equipe==='startup').map(a=>`<option value="${a.id}" ${a.id===sel?'selected':''}>${esc(a.nom)} — ${esc(a.role.split(':')[0])}</option>`).join('');
 const CONSIGNE_STRATEGIE=`Trouve 15 entreprises « agence de location / gestion locative » à Reims qui n'ont pas de site internet ou qui ont un site dépassé.
 Pour chacune : audit complet, analyse du métier, conception d'un vrai outil (site + espace de gestion : annonces avec photos et vidéos publiées automatiquement, gestion des biens, loyers, impayés, comptabilité).
-Ensuite Pilou fait réaliser une maquette HTML cliquable très réaliste et donne envie (photos et vidéo du métier), fait rédiger un mail personnalisé, le fait relire par Zen et l'envoie.
+Ensuite Bricole réalise une maquette HTML cliquable très réaliste et donne envie (photos et vidéo du métier), Plume rédige un mail personnalisé, Zen le relit et Caramel l'envoie.
 Note tout dans le tableau. Termine par un bilan : combien trouvées, auditées, maquettes, mails envoyés.`;
 const VUES={
   nouvelle(c,arg){$q('#eqTitre').textContent='Nouvelle mission';const strat=arg==='strategie';
@@ -410,12 +392,12 @@ async function dessinerRes(c,p){
   <div class="fl ong">${ONGLETS.map(([k,l])=>`<span class="choix ${o===k?'on':''}" data-o="${k}">${l}</span>`).join('')}</div>
   <div id="rvVue"></div>
   <div class="bx"><button class="btn mini" data-s="a_rappeler">📞 À rappeler</button><button class="btn mini" data-s="a_relancer">🔁 À relancer</button><button class="btn mini" data-s="rdv">📅 Rendez-vous</button><button class="btn mini" data-s="gagne">🏆 Gagné</button><button class="btn mini" data-s="perdu">Perdu</button></div>
-  <div class="gr"><h3>Nouvelle consigne pour ce prospect</h3><p>L'agent redirige le travail et fait rédiger un nouveau message avec les autres agents.</p><select id="rvA">${SEL_AGENTS('pilou')}</select><textarea id="rvC" rows="3" style="margin-top:8px" placeholder="Ex. : il a ouvert la maquette 3 fois, propose-lui un appel de 15 min et ajoute une page réservations."></textarea><button class="btn p" id="rvGo" style="width:100%;margin-top:8px">Envoyer la consigne</button></div>`;
+  <div class="gr"><h3>Nouvelle consigne pour ce prospect</h3><p>L'agent redirige le travail et fait rédiger un nouveau message avec les autres agents.</p><select id="rvA">${SEL_AGENTS('caramel')}</select><textarea id="rvC" rows="3" style="margin-top:8px" placeholder="Ex. : il a ouvert la maquette 3 fois, propose-lui un appel de 15 min et ajoute une page réservations."></textarea><button class="btn p" id="rvGo" style="width:100%;margin-top:8px">Envoyer la consigne</button></div>`;
   const vue=$q('#rvVue',c),lien=(u,t)=>`<a href="#" data-ln="${esc(u)}" style="color:var(--cyan);word-break:break-all">${esc(t||u)}</a>`;
   if(o==='fiche'){const champ=(i,l,v)=>`<div class="fi"><span>${i}</span><div><small>${l}</small>${v||'<i class="doux">non renseigné</i>'}</div></div>`;
     vue.innerHTML=`<div class="gr">${champ('🏢','Entreprise',esc(p.entreprise))}${champ('🧰','Activité',esc(p.activite||''))}${champ('📍','Adresse',esc([p.adresse,p.ville].filter(Boolean).join(', ')))}
     ${champ('📞','Téléphone',p.tel?`<a class="ac gros" data-act="tel" data-v="${esc(p.tel)}">${esc(p.tel)} · Appeler</a>`:'')}${champ('✉','E-mail',p.email?`<a class="ac gros" data-act="mail" data-v="${esc(p.email)}">${esc(p.email)} · Écrire</a>`:'')}
-    ${champ('🌐','Ancien site',p.site?`<a class="ac gros" data-act="site" data-v="${esc(p.site)}">${esc(hoteDe(p.site))} · Ouvrir</a>`:'<i class="doux">aucun site : opportunité directe</i>')}${champ('✨','Nouveau site (maquette)',p.maquette?`<a class="ac gros neuf" data-act="neuf" data-v="${p.id}">${p.maquette.url?'Ouvrir le nouveau site':'Voir le nouveau site'}</a>`+` · par ${esc(p.maquette.par||'Turbo')}, ${depuis(p.maquette.quand)}`:'')}
+    ${champ('🌐','Ancien site',p.site?`<a class="ac gros" data-act="site" data-v="${esc(p.site)}">${esc(hoteDe(p.site))} · Ouvrir</a>`:'<i class="doux">aucun site : opportunité directe</i>')}${champ('✨','Nouveau site (maquette)',p.maquette?`<a class="ac gros neuf" data-act="neuf" data-v="${p.id}">${p.maquette.url?'Ouvrir le nouveau site':'Voir le nouveau site'}</a>`+` · par ${esc(p.maquette.par||'Bricole')}, ${depuis(p.maquette.quand)}`:'')}
     ${champ('🔍','Audit',p.audit?`<b>${p.audit.score}/100</b> — ${esc(p.audit.verdict)} · ${p.audit.problemes.length} problème(s)`:'')}
     ${champ('📨','Mail',e?`« ${esc(e.sujet)} » · ${e.date?'envoyé '+depuis(e.date):esc(e.statut==='a_valider'?'à valider':e.statut)}${p.vues?' · 👁 ouvert '+p.vues+' fois':e&&e.date?' · pas encore ouvert':''}${p.clics?' · '+p.clics+' clic(s)':''}${e.repondu?' · 💬 a répondu':''}`:'')}
     ${champ('🗓','Trouvé',p.cree?new Date(p.cree).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}):'')}</div>`}
@@ -431,7 +413,7 @@ async function dessinerRes(c,p){
       <button class="btn" id="rvAud" style="width:100%">↻ Refaire l'audit</button>`}}
   else if(o==='avant'){if(!p.site)vue.innerHTML='<div class="gr"><p>Cette entreprise n\'a pas de site connu : la maquette sera son premier vrai outil.</p></div>';
     else{const u=/^https?:/i.test(p.site)?p.site:'https://'+p.site;vue.innerHTML=`<p class="aide">${lien(u)} — si l'aperçu reste blanc, le site interdit l'affichage intégré : ouvre-le.</p>`;vue.append(iframeSite(u,'allow-scripts allow-forms'));const b=document.createElement('div');b.className='bx';b.innerHTML='<button class="btn mini" id="rvAv">↗ Ouvrir l\'ancien site</button>';vue.append(b);$q('#rvAv',vue).onclick=()=>ouvrirLien(u)}}
-  else if(o==='apres'){const h=await texteMaquette(p);if(!h){vue.innerHTML='<div class="gr"><p>Pas encore de nouveau site. Donne la consigne à Pilou ci-dessous pour le faire préparer.</p></div>'}else{const f=document.createElement('iframe');f.className='vu';f.setAttribute('sandbox','allow-scripts allow-popups allow-forms');f.srcdoc=h.replace(/href=(["'])\/m\/[a-z0-9]+\/aller\?u=([^"']+)\1/g,(m,q,u)=>`href=${q}${decodeURIComponent(u)}${q} target="_blank"`);vue.append(f);
+  else if(o==='apres'){const h=await texteMaquette(p);if(!h){vue.innerHTML='<div class="gr"><p>Pas encore de nouveau site. Donne la consigne à Caramel ci-dessous pour le faire préparer.</p></div>'}else{const f=document.createElement('iframe');f.className='vu';f.setAttribute('sandbox','allow-scripts allow-popups allow-forms');f.srcdoc=h.replace(/href=(["'])\/m\/[a-z0-9]+\/aller\?u=([^"']+)\1/g,(m,q,u)=>`href=${q}${decodeURIComponent(u)}${q} target="_blank"`);vue.append(f);
       const b=document.createElement('div');b.className='bx';b.innerHTML=`${p.maquette.url?`<button class="btn mini" id="rvLien">↗ Ouvrir comme le client</button>`:''}<button class="btn mini" id="rvPlein">⛶ Plein écran</button>`;vue.append(b);
       const lk=$q('#rvLien',vue);if(lk)lk.onclick=()=>ouvrirLien(p.maquette.url);$q('#rvPlein',vue).onclick=()=>{f.requestFullscreen&&f.requestFullscreen()}}}
   else if(o==='mail'){if(e){const ent=document.createElement('p');ent.className='aide';ent.innerHTML=`À : <b>${esc(e.a)}</b> · Objet : <b>${esc(e.sujet)}</b> · ${e.date?'envoyé '+depuis(e.date):'pas encore envoyé'}`;vue.append(ent);const f=document.createElement('iframe');f.className='vu';f.setAttribute('sandbox','allow-popups allow-popups-to-escape-sandbox');f.srcdoc=e.html;vue.append(f);if(e.reponse){const r=document.createElement('div');r.className='gr';r.innerHTML=`<h3>💬 Sa réponse</h3><p style="color:var(--texte)">${esc(e.reponse)}</p>`;vue.append(r)}}else vue.innerHTML='<div class="gr"><p>Aucun mail préparé pour l\'instant.</p></div>'}
