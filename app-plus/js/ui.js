@@ -7,21 +7,28 @@ const NP=900,PTS=[];{const g=Math.PI*(3-Math.sqrt(5));for(let i=0;i<NP;i++){cons
 let _lw=0;function dim(){if(innerWidth===_lw&&W)return;_lw=innerWidth;DPR=Math.min(devicePixelRatio||1,2.5);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0)}
 addEventListener('resize',dim);dim();
 const S3={rot:0,tx:.25,ty:0,vx:0,vy:0,amp:0,vit:1};
-const COUL={calme:[150,130,255],ecoute:[255,140,120],travail:[80,210,255],parle:[190,120,255]};let coul=[150,130,255];
+/* bleu = au repos ; rose et anneaux verts = Clipia écoute, parle ou travaille */
+/* bleu = au repos · orange = écoute · violet et bleu profond = réfléchit · rose et anneaux verts = parle */
+const COUL={calme:[150,130,255],ecoute:[255,140,120],travail:[125,70,255],parle:[240,100,210]};let coul=[150,130,255],actif=0;
+const ANN={calme:[150,130,255],ecoute:[255,140,120],travail:[40,70,210],parle:[60,220,150]};let annC=[150,130,255];
+/* pointes : la sphère se hérisse en cônes (voix captée ou réflexion) */
+const LOBES=Array.from({length:9},(_,i)=>({a:i*2.4,b:Math.acos(1-2*(i+.5)/9),v:.3+Math.random()*.7,p:Math.random()*6.28}));let pique=0;
 const modeSphere=()=>E.ecoute?'ecoute':(E.occupe||E.creation)?'travail':E.parle?'parle':'calme';
 function dessiner(t){
-  const m=modeSphere(),c=COUL[m];for(let i=0;i<3;i++)coul[i]+=(c[i]-coul[i])*.06;
+  const m=modeSphere(),c=COUL[m];for(let i=0;i<3;i++)coul[i]+=(c[i]-coul[i])*.06;actif+=((m==='calme'?0:1)-actif)*.06;const ca2=ANN[m];for(let i=0;i<3;i++)annC[i]+=(ca2[i]-annC[i])*.06;const ann=annC.map(Math.round);
+  const piqueV=m==='ecoute'?.2+E.niveau*.75:m==='travail'?.8+.3*Math.sin(t/420):0;pique+=(piqueV-pique)*.15;
+  const DIR=LOBES.map((l,k)=>{const a=l.a+t/1000*l.v*.6,bb=l.b+.4*Math.sin(t/1700+l.p),f=m==='ecoute'?Math.max(0,Math.sin(t/(110+k*23)+l.p))*(.5+E.niveau):(.5+.5*Math.sin(t/(260+k*41)+l.p));return[Math.sin(bb)*Math.cos(a),Math.cos(bb),Math.sin(bb)*Math.sin(a),f]});
   const vit=m==='travail'?2.8:m==='ecoute'?1.5:m==='parle'?1.2:.55;S3.vit+=(vit-S3.vit)*.05;
   let amp=m==='ecoute'?.05+E.niveau*.12:m==='parle'?.06+.05*Math.abs(Math.sin(t/140))*Math.abs(Math.sin(t/330+1)):m==='travail'?.04*Math.sin(t/180):.015*Math.sin(t/1200);
   S3.amp+=(amp-S3.amp)*.18;S3.rot+=.004*S3.vit;S3.tx+=S3.vy;S3.ty+=S3.vx;S3.vx*=.94;S3.vy*=.94;S3.tx+=(.25-S3.tx)*.01;
   const accOn=document.getElementById('v-accueil').classList.contains('on');S3.ty2=(S3.ty2===undefined?.34:S3.ty2)+((accOn?.145:.34)-(S3.ty2===undefined?.34:S3.ty2))*.12;S3.sc=(S3.sc||1)+((accOn?.62:1)-(S3.sc||1))*.12;const base=Math.min(W,H*.6)*.29*S3.sc*(1+S3.amp),X=W/2,Y=H*S3.ty2;S3.X=X;S3.Y=Y;S3.base=base;cx.clearRect(0,0,W,H);
   const [r,g,b]=coul.map(Math.round);const gr=cx.createRadialGradient(X,Y,base*.2,X,Y,base*2.3);gr.addColorStop(0,`rgba(${r},${g},${b},.30)`);gr.addColorStop(.5,`rgba(${r},${g},${b},.08)`);gr.addColorStop(1,'rgba(8,10,28,0)');cx.fillStyle=gr;cx.fillRect(0,0,W,H);
   const ca=Math.cos(S3.rot+S3.ty),sa=Math.sin(S3.rot+S3.ty),cb=Math.cos(S3.tx),sb=Math.sin(S3.tx),out=[];
-  for(let i=0;i<NP;i++){const p=PTS[i],w=1+S3.amp*1.4*Math.sin(t/260+p[0]*5+p[1]*4+(m==='parle'?p[2]*6:0)),x0=p[0]*w,y0=p[1]*w,z0=p[2]*w,x=x0*ca+z0*sa,z=-x0*sa+z0*ca;out.push([x,y0*cb-z*sb,y0*sb+z*cb,p[3]])}
+  for(let i=0;i<NP;i++){const p=PTS[i],w=1+S3.amp*1.4*Math.sin(t/260+p[0]*5+p[1]*4+(m==='parle'?p[2]*6:0))+(pique>.01?pique*DIR.reduce((acc,d)=>{const q=p[0]*d[0]+p[1]*d[1]+p[2]*d[2];return q>0?acc+Math.pow(q,14)*d[3]*1.05:acc},0):0),x0=p[0]*w,y0=p[1]*w,z0=p[2]*w,x=x0*ca+z0*sa,z=-x0*sa+z0*ca;out.push([x,y0*cb-z*sb,y0*sb+z*cb,p[3]])}
   out.sort((a,b)=>a[2]-b[2]);
   for(const p of out){const f=1/(1.9-p[2]*.62),l=(p[2]+1)/2,s=(1.2+p[3]*1.8)*f*(base/110)*(.6+l*.8);cx.fillStyle=`rgba(${Math.min(255,r+Math.round(l*60))},${Math.min(255,g+Math.round(l*50))},${Math.min(255,b+20)},${.18+l*.8})`;cx.beginPath();cx.arc(X+p[0]*base*f*1.08,Y+p[1]*base*f*1.08,Math.max(.5,s),0,6.283);cx.fill()}
-  [[.34,.5,1],[.22,-.9,-1],[.42,1.7,1]].forEach((q,k)=>{cx.save();cx.translate(X,Y);cx.rotate(S3.rot*q[2]*.8+q[1]);cx.scale(1,q[0]);cx.strokeStyle=`rgba(${r},${g},${b},${.28-k*.05})`;cx.lineWidth=1.3;cx.setLineDash([2,7]);cx.beginPath();cx.arc(0,0,base*(1.32+k*.08),0,6.283);cx.stroke();cx.restore()});
-  if(m==='ecoute'||m==='parle'||m==='travail'){cx.strokeStyle=`rgba(${r},${g},${b},.35)`;cx.lineWidth=2;for(let k=0;k<3;k++){const ph=((t/900)+k/3)%1;cx.globalAlpha=1-ph;cx.beginPath();cx.arc(X,Y,base*(1.1+ph*.9),0,6.283);cx.stroke()}cx.globalAlpha=1}
+  [[.34,.5,1],[.22,-.9,-1],[.42,1.7,1]].forEach((q,k)=>{cx.save();cx.translate(X,Y);cx.rotate(S3.rot*q[2]*.8+q[1]);cx.scale(1,q[0]);cx.strokeStyle=`rgba(${ann[0]},${ann[1]},${ann[2]},${.28-k*.05+actif*.45})`;cx.lineWidth=1.3+actif*.9;cx.setLineDash(actif>.5?[]:[2,7]);cx.beginPath();cx.arc(0,0,base*(1.32+k*.08),0,6.283);cx.stroke();cx.restore()});
+  if(m==='ecoute'||m==='parle'||m==='travail'){cx.strokeStyle=`rgba(${ann[0]},${ann[1]},${ann[2]},.4)`;cx.lineWidth=2;for(let k=0;k<3;k++){const ph=((t/900)+k/3)%1;cx.globalAlpha=1-ph;cx.beginPath();cx.arc(X,Y,base*(1.1+ph*.9),0,6.283);cx.stroke()}cx.globalAlpha=1}
   cx.setLineDash([]);requestAnimationFrame(dessiner);
 }
 requestAnimationFrame(dessiner);
@@ -283,8 +290,8 @@ function majReglages(){
   <h3>Cerveau (texte, code, agents)</h3>
   ${['groq','gemini','zai','pollinations','openrouter','pc','libre'].map(id=>`<div class="carte-m ${E.moteur===id?'on':''}" data-m="${id}"><span class="r"></span><div><b>${esc(MOTEURS[id].nom)}</b><span>${esc(MOTEURS[id].desc)}<br><i style="color:${aCle(id)||id==='libre'||(id==='pc'&&E.pc.url)?'var(--ok)':'var(--doux)'}">${statutMoteur(id)}</i></span></div></div>`).join('')}
   <h3>Images</h3>
-  <p class="aide" style="margin-top:0">Ordre : clé Pollinations ➜ Hugging Face ➜ service gratuit sans clé (lent, limité). ${aCle('pollinations')?'<span class="ok">Pollinations actif ✓</span>':''} ${aCle('hf')?'<span class="ok">Hugging Face actif ✓</span>':''}</p>
-  <button class="btn" id="rHf">🤗 Jeton Hugging Face (images gratuites)</button>
+  <p class="aide" style="margin-top:0">Service actuel : ${esc(imagesPretes()?nomServiceImages():'aucun choisi (gratuit sans clé par défaut)')}. ${aCle('pollinations')?'<span class="ok">Pollinations actif ✓</span>':''} ${aCle('hf')?'<span class="ok">Hugging Face actif ✓</span>':''}</p>
+  <button class="btn" id="rHf">🖼 Choisir mon service d'images</button>
   <button class="btn" id="rDiag">🩺 Tester mes connexions</button>
   <h3>Voix</h3>
   <div class="carte-m ${E.voixActive?'on':''}" id="rVoixOn"><span class="r"></span><div><b>Clipia répond à voix haute</b><span>Désactive pour lire seulement.</span></div></div>
@@ -298,7 +305,7 @@ function majReglages(){
   chargerVoix();
   $('#rAssist').onclick=()=>assistant(0);
   $$('.carte-m[data-m]',p).forEach(c=>c.onclick=()=>configMoteur(c.dataset.m));
-  $('#rDiag').onclick=lancerDiagnostic;$('#rHf').onclick=configHF;$('#rPc').onclick=configPC;
+  $('#rDiag').onclick=lancerDiagnostic;$('#rHf').onclick=()=>configImages(()=>{fermerTout();majReglages()});$('#rPc').onclick=configPC;
   $('#rVoixOn').onclick=()=>{E.voixActive=!E.voixActive;sauver();majMuet();majReglages()};
   $('#voix').onchange=e=>{E.voixNom=e.target.value;sauver();parler('Voici ma voix.')};
   $('#vit').oninput=e=>{E.vitesse=parseFloat(e.target.value);$('#vv').textContent=E.vitesse.toFixed(1);sauver()};
@@ -334,6 +341,27 @@ async function lancerDiagnostic(){
     aff([]);const L=await diagnostic(aff);aff(L);$('#dg',r).lastChild.remove();
     $('#dgc',r).onclick=()=>{const t=L.map(x=>(x.ok?'OK  ':'ERR ')+x.t).join('\n');try{navigator.clipboard.writeText(t);toast('Rapport copié.')}catch(e){toast('Copie impossible.')}}});
 }
+function imagesPretes(){return aCle('pollinations')||aCle('hf')||M.lire('imagesSansCle',false)}
+function nomServiceImages(){return aCle('pollinations')?'Pollinations':aCle('hf')?'Hugging Face':'gratuit sans clé'}
+function configImages(apres){
+  const m=MOTEURS.pollinations;
+  libre(`<h2>🖼 Images et clips vidéo</h2><p class="doux">Choisis comment Clipia crée tes images.</p>
+  <div class="carte-m ${aCle('pollinations')?'on':''}" id="iPol"><span class="r"></span><div><b>🌸 Pollinations · recommandé</b><span>Clé gratuite, rapide et fiable. Elle sert seulement aux images : ton cerveau ne change pas.</span></div></div>
+  <div id="iPolForm" style="display:none"><ol class="aide" style="padding-left:18px;margin-top:0">${m.etapes.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+  <button class="btn" id="iLien">🌐 Ouvrir la page pour créer la clé</button>
+  <div class="champ"><label>Colle ta clé ici</label><input type="password" id="iCle" placeholder="${esc(m.ph||'')}" value="${esc(E.cles.pollinations||'')}" autocomplete="off" spellcheck="false"></div>
+  <button class="btn p" id="iOk">Tester et activer</button></div>
+  <div class="carte-m ${!aCle('pollinations')&&!aCle('hf')&&M.lire('imagesSansCle',false)?'on':''}" id="iLibre"><span class="r"></span><div><b>⚡ Gratuit sans clé</b><span>Rien à créer, ça marche tout de suite. Plus lent, avec une attente entre deux images.</span></div></div>
+  <div class="aide" id="iMsg">Ta clé reste sur ce téléphone.</div>
+  <p class="aide">Tu as déjà un jeton Hugging Face ? <a href="#" id="iHf">L'utiliser à la place</a>.</p>`,r=>{
+    $('#iPol',r).onclick=()=>{$('#iPolForm',r).style.display='';$('#iCle',r).focus()};
+    $('#iLien',r).onclick=()=>ouvrirLien(m.lien);
+    $('#iOk',r).onclick=async()=>{const v=nettoyerCle($('#iCle',r).value),msg=$('#iMsg',r);if(v.length<12){msg.innerHTML='<span class="ko">Ça ne ressemble pas à une clé.</span>';return}msg.textContent='Je teste…';
+      const t=await testerMoteur('pollinations',v);if(!t.ok){msg.innerHTML='<span class="ko">'+esc(t.erreur)+'</span>';return}
+      E.cles.pollinations=v;sauver();msg.innerHTML='<span class="ok">✓ Images activées avec Pollinations.</span>';toast('Images activées ✓');setTimeout(()=>{if(apres)apres()},700)};
+    $('#iLibre',r).onclick=()=>{M.ecrire('imagesSansCle',true);$('#iLibre',r).classList.add('on');$('#iMsg',r).innerHTML='<span class="ok">✓ Images activées en mode gratuit sans clé.</span>';toast('Images activées ✓');setTimeout(()=>{if(apres)apres()},700)};
+    $('#iHf',r).onclick=e=>{e.preventDefault();configHF()}})
+}
 function configHF(){
   libre(`<h2>🤗 Hugging Face</h2><p class="doux">Un jeton gratuit pour générer des images (FLUX).</p><ol class="aide" style="padding-left:18px;margin-top:0"><li>Ouvre la page et connecte-toi.</li><li>Crée un jeton de type « Read » (ou « Fine-grained » avec accès aux Inference Providers).</li><li>Colle-le ici.</li></ol><button class="btn" id="hl">🌐 Ouvrir la page</button><div class="champ"><input type="password" id="hk" placeholder="hf_…" value="${esc(E.cles.hf||'')}" autocomplete="off"></div><button class="btn p" id="hok">Tester et activer</button><div class="aide" id="hm"></div>`,r=>{
     $('#hl',r).onclick=()=>ouvrirLien('https://huggingface.co/settings/tokens');
@@ -364,12 +392,12 @@ function assistant(n){
   <div class="champ"><label>Voix</label><select id="voix"></select></div><div class="champ"><label>Vitesse <span id="vv">${Number(E.vitesse).toFixed(1)}</span>×</label><input type="range" id="vit" min="0.6" max="1.6" step="0.05" value="${E.vitesse}" style="width:100%;accent-color:#7c5cff"></div><div class="aide" id="aideVoix"></div>
   <button class="btn" id="aEcoute">🔊 Écouter la voix</button><button class="btn" id="aMicro">🎙 Autoriser et tester le micro</button><div class="aide" id="aMic"></div>`}
   if(n===3){titre='Mon cerveau';peutPasser=true;corps=`<p class="doux">C'est lui qui réfléchit, écrit le code et dirige les agents. Choisis-en un : une clé gratuite se crée en 1 minute.</p><div id="aMot">${['groq','gemini','zai','pollinations','openrouter','pc'].map(id=>`<div class="carte-m ${E.moteur===id&&(aCle(id)||id==='pc')?'on':''}" data-m="${id}"><span class="r"></span><div><b>${esc(MOTEURS[id].nom)}${id==='groq'?' · recommandé':id==='zai'?' · facultatif · code':''}</b><span>${esc(MOTEURS[id].desc)}${aCle(id)?' — <i style="color:var(--ok)">clé enregistrée ✓</i>':''}</span></div></div>`).join('')}</div><div id="aForm"></div><p class="aide">Sans clé, Clipia utilise le moteur « Libre » : il marche, mais très lentement et sans garantie.</p>`}
-  if(n===4){titre='Mes pouvoirs';peutPasser=true;const img=aCle('pollinations')||aCle('hf');corps=`<p class="doux">Voici ce que je saurai faire une fois ton cerveau relié :</p>
+  if(n===4){titre='Mes pouvoirs';peutPasser=true;const img=imagesPretes();corps=`<p class="doux">Voici ce que je saurai faire une fois ton cerveau relié :</p>
   <div class="carte-m on" style="cursor:default"><span class="r"></span><div><b>💻 Code</b><span>Applis, jeux, sites — avec aperçu et enregistrement.</span></div></div>
   <div class="carte-m on" style="cursor:default"><span class="r"></span><div><b>🎵 Musique</b><span>Je compose sur le téléphone, sans service externe.</span></div></div>
   <div class="carte-m on" style="cursor:default"><span class="r"></span><div><b>🧩 Agents et sous-agents</b><span>5 agents prêts à l'emploi, et je peux en créer d'autres.</span></div></div>
-  <div class="carte-m ${img?'on':''}" style="cursor:default"><span class="r"></span><div><b>🖼 Images et 🎬 clips vidéo</b><span>${img?'Images fiables ✓ ('+(aCle('pollinations')?'Pollinations':'Hugging Face')+')':'Possible sans clé, mais lent et limité. Pour des images fiables, ajoute un jeton gratuit :'}</span></div></div>
-  ${img?'':'<button class="btn" id="aHf">🤗 Ajouter un jeton Hugging Face (gratuit)</button>'}`}
+  <div class="carte-m ${img?'on':''}" id="aImg"><span class="r"></span><div><b>🖼 Images et 🎬 clips vidéo</b><span>${img?'Activé ✓ ('+esc(nomServiceImages())+') — touche pour changer':'Touche ici pour choisir comment je crée les images.'}</span></div></div>
+  ${img?'':'<button class="btn" id="aImgBtn">🖼 Activer les images</button>'}`}
   if(n===5){titre='Ton ordinateur (facultatif)';peutPasser=true;corps=`<p class="doux">Relie Clipia sur ton PC pour agir sur tes fichiers et tes programmes depuis ici.</p><div id="aPc"></div>`}
   if(n===6){titre='Tout est prêt ✨';corps=`<p class="doux">${esc(exemple())}</p><div class="carte-m on" style="cursor:default"><span class="r"></span><div><b>Cerveau</b><span>${esc(MOTEURS[moteursPrets()[0]].nom)}${moteursPrets()[0]==='libre'?' — limité : ajoute une clé gratuite dans Réglages quand tu veux':''}</span></div></div><p class="aide">Touche la sphère pour parler, ou ouvre l'onglet <b>Créer</b> pour lancer une image, une musique, un clip ou du code.</p>`}
   A.innerHTML=`<div class="prog">${Array.from({length:NB},(_,i)=>`<i class="${i<=n?'f':''}"></i>`).join('')}</div><h1>${titre}</h1><div class="corps">${corps}</div><div class="pied">${n>0?'<button class="btn" id="aRet">Retour</button>':''}${peutPasser?'<button class="btn" id="aPasse">Passer</button>':''}<button class="btn p" id="aSuiv">${n===NB-1?'Commencer':'Suivant'}</button></div>`;
@@ -387,7 +415,7 @@ function assistant(n){
       else if(Reco){const r=new Reco();r.lang='fr-FR';r.onresult=ev=>{$('#aMic',A).innerHTML='<span class="ok">✓ J\'ai entendu : « '+esc(ev.results[0][0].transcript)+' »</span>'};r.onerror=ev=>{$('#aMic',A).innerHTML='<span class="ko">Micro indisponible ('+esc(ev.error)+').</span>'};try{r.start()}catch(e){}}
       else $('#aMic',A).innerHTML='<span class="ko">Dictée non disponible ici.</span>'}}
   if(n===3){$$('#aMot .carte-m',A).forEach(c=>c.onclick=()=>{const id=c.dataset.m;$$('#aMot .carte-m',A).forEach(x=>x.classList.toggle('on',x===c));if(id==='pc')formPC($('#aForm',A),()=>{E.moteur='pc';sauver()});else formMoteur(id,$('#aForm',A),()=>{$('#aForm',A).scrollIntoView({behavior:'smooth'})});$('#aForm',A).scrollIntoView({behavior:'smooth'})})}
-  if(n===4){const h=$('#aHf',A);if(h)h.onclick=()=>{configHF()}}
+  if(n===4){const ouvre=()=>configImages(()=>{fermerTout();assistant(4)});$('#aImg',A).onclick=ouvre;const h=$('#aImgBtn',A);if(h)h.onclick=ouvre}
   if(n===5)formPC($('#aPc',A));
 }
 /* l'assistant masque les feuilles standard : on les remonte au-dessus */
