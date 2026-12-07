@@ -64,6 +64,9 @@ import * as credit from './noyau/credit.js';
 import * as licence from './noyau/licence.js';
 import * as pontOC from './noyau/pont-openclaw.js';
 import * as distant from './noyau/acces-distant.js';
+import { creerVitrine } from './vitrine.js';
+import { creerGmailAppli, envoyerSmtp, construireMime } from './gmail-appli.js';
+import { creerFacturation } from './facturation.js';
 import * as appareils from './noyau/appareils.js';
 import * as chatTel from './noyau/chat-telephone.js';
 import * as auditMod from './noyau/audit.js';
@@ -251,6 +254,13 @@ async function repondreMessage(texte, opts = {}, ctx = {}) {
   return fichier ? { texte: t, fichier } : t;
 }
 
+const vitrine = creerVitrine({ dossier: DATA_DIR, urlPublique: () => env('PUBLIC_URL', '') });
+const gmailAppli = creerGmailAppli({ vault });
+const facturation = creerFacturation({ dossier: DATA_DIR, envoyerMail: async ({ a, copie, sujet, texte, pieces }) => {
+  const id = { adresse: vault.get('GMAIL_ADRESSE'), motDePasse: vault.get('GMAIL_MDP_APPLI') };
+  if (!id.adresse || !id.motDePasse) throw new Error('Gmail n\'est pas relié au serveur (Réglages d\'envoi).');
+  await envoyerSmtp(id, [a, copie].filter(Boolean), construireMime({ a, sujet, texte, pieces }));
+} });
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
@@ -259,6 +269,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('access-control-allow-headers', 'content-type, authorization, stripe-signature, x-clipia-ext');
   res.setHeader('access-control-allow-methods', 'GET,POST,PUT,DELETE,OPTIONS');
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+  if (vitrine.publique(req, res, p, url)) return;   // maquettes envoyées aux prospects : publiques, isolées (CSP sandbox)
 
   // X10 : Clipia est gratuite. Aucun verrou ; seule l'option développeur (code) débloque les outils de développement.
 
@@ -281,6 +292,9 @@ const server = http.createServer(async (req, res) => {
     if (p === '/mcp' && !licence.devActive()) { res.writeHead(402, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ erreur: 'Option développeur requise (9,90 €/mois).', url: licence.URL_ACHAT })); }
     if ((p === '/mcp' || p.startsWith('/api/telephone/')) && !distant.jetonValide(req.headers.authorization)) { res.writeHead(401, { 'content-type': 'application/json', 'www-authenticate': 'Bearer' }); return res.end(JSON.stringify({ erreur: 'Jeton manquant ou invalide.' })); }
   }
+  if (p.startsWith('/api/telephone/vitrine/') && await vitrine.telephone(req, res, p, jbody, json)) return;
+  if (p.startsWith('/api/telephone/gmail/') && await gmailAppli(req, res, p, url, jbody, json)) return;
+  if (p.startsWith('/api/telephone/facturation/') && await facturation.routes(req, res, p, url, jbody, json)) return;
   if (RESEAU) {
     const ck = /(?:^|; )clipia_code=(\d+)/.exec(req.headers.cookie || '');
     const ok = (ck && ck[1] === CODE_ACCES) || req.headers.authorization === 'Bearer ' + CODE_ACCES
