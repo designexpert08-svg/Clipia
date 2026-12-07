@@ -65,6 +65,8 @@ android {
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.7.0'
     implementation 'androidx.core:core:1.13.1'
+    // Déverrouillage par empreinte digitale ou visage
+    implementation 'androidx.biometric:biometric:1.1.0'
 
     // Les bibliotheques AndroidX tirent plusieurs versions de la bibliotheque
     // standard Kotlin, qui se marchent dessus. On n'en garde qu'une.
