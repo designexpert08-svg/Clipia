@@ -388,7 +388,8 @@ public class MainActivity extends AppCompatActivity {
                     new String[]{Manifest.permission.RECORD_AUDIO}, DEMANDE_MICRO);
             return;
         }
-        if (voix != null) voix.stop();
+        if (voix != null && !garderVoix) voix.stop();
+        garderVoix = false;
 
         libererMicro();
         micro = SpeechRecognizer.createSpeechRecognizer(this);
@@ -471,7 +472,11 @@ public class MainActivity extends AppCompatActivity {
     private void preparerVoix() {
         voix = new TextToSpeech(this, statut -> {
             voixPrete = (statut == TextToSpeech.SUCCESS);
-            if (!voixPrete) return;
+            if (!voixPrete) {
+                if (paroleEnAttente != null) { paroleEnAttente = null; versJs("window.__clipiaVoix&&window.__clipiaVoix.paroleFin()"); }
+                voix = null;
+                return;
+            }
             try { voix.setLanguage(Locale.FRENCH); } catch (Exception ignore) {}
             voix.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String id) {
@@ -480,6 +485,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 @Override public void onDone(String id) {
                     if (id != null && id.startsWith("synth:")) { synthTermine(id, true); return; }
+                    if (id != null && id.startsWith("clipia:")) return;   // un morceau : la suite arrive
                     versJs("window.__clipiaVoix&&window.__clipiaVoix.paroleFin()");
                 }
                 @Override public void onError(String id) {
@@ -488,6 +494,7 @@ public class MainActivity extends AppCompatActivity {
                 }
             });
             versJs("window.dispatchEvent(new Event('clipia-voix-prete'))");
+            if (paroleEnAttente != null) { final String t = paroleEnAttente; paroleEnAttente = null; principal.post(() -> parlerInterne(t)); }
         });
     }
 
@@ -568,8 +575,18 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    /** Écoute pendant que Clipia parle (pour entendre « stop ») : la voix n'est pas coupée. */
+    private volatile boolean garderVoix = false;
+    /** Texte demandé avant que la synthèse vocale soit prête : dit dès qu'elle l'est. */
+    private String paroleEnAttente = null;
+
     private void parlerInterne(String texte) {
-        if (!voixPrete || voix == null || texte == null || texte.trim().isEmpty()) {
+        if (texte == null || texte.trim().isEmpty()) {
+            versJs("window.__clipiaVoix&&window.__clipiaVoix.paroleFin()");
+            return;
+        }
+        if (!voixPrete || voix == null) {
+            if (voix != null) { paroleEnAttente = texte; return; }   // moteur en cours de démarrage
             versJs("window.__clipiaVoix&&window.__clipiaVoix.paroleFin()");
             return;
         }
@@ -577,9 +594,23 @@ public class MainActivity extends AppCompatActivity {
         voix.setSpeechRate(vitesseVoix);
         voix.setPitch(hauteurVoix);
         if (voixChoisie != null) appliquerVoix(voixChoisie);
-        HashMap<String, String> p = new HashMap<>();
-        p.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "clipia");
-        voix.speak(texte, TextToSpeech.QUEUE_FLUSH, p);
+        // Le moteur refuse les textes trop longs (souvent 4000 caractères) : on découpe en morceaux de phrases.
+        int max = 3000;
+        try { max = Math.min(3000, TextToSpeech.getMaxSpeechInputLength() - 100); } catch (Exception ignore) {}
+        ArrayList<String> morceaux = new ArrayList<>();
+        StringBuilder cour = new StringBuilder();
+        for (String ph : texte.split("(?<=[.!?…;:])\\s+")) {
+            while (ph.length() > max) { if (cour.length() > 0) { morceaux.add(cour.toString()); cour.setLength(0); } morceaux.add(ph.substring(0, max)); ph = ph.substring(max); }
+            if (cour.length() + ph.length() + 1 > max && cour.length() > 0) { morceaux.add(cour.toString()); cour.setLength(0); }
+            if (cour.length() > 0) cour.append(' ');
+            cour.append(ph);
+        }
+        if (cour.length() > 0) morceaux.add(cour.toString());
+        for (int k = 0; k < morceaux.size(); k++) {
+            HashMap<String, String> p = new HashMap<>();
+            p.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, k == morceaux.size() - 1 ? "clipia" : "clipia:" + k);
+            voix.speak(morceaux.get(k), k == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, p);
+        }
     }
 
     /** Fin de la synthese vers un fichier : renvoie le WAV en base64 a la page. */
@@ -673,6 +704,15 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void ecouter(final String cle) {
             if (!autorise(cle)) return; principal.post(MainActivity.this::demarrerEcouteInterne); }
+
+        @JavascriptInterface
+        public void guetter(final String cle) {
+            if (!autorise(cle)) return;
+            principal.post(() -> { if (ecouteEnCours) return; garderVoix = true; demarrerEcouteInterne(); });
+        }
+
+        @JavascriptInterface
+        public void annulerEcoute() { principal.post(MainActivity.this::libererMicro); }
 
         @JavascriptInterface
         public void stopEcoute() { principal.post(MainActivity.this::arreterEcouteInterne); }

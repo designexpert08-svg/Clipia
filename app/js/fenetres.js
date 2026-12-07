@@ -8,6 +8,9 @@
      « Voulez-vous quitter Clipia ? ». */
 (()=>{
 if(typeof E==='undefined'||typeof boucle!=='function')return;
+/* Au démarrage : Clipia est l'interlocutrice principale, et elle répond toujours à voix haute. */
+if(E.agentActif){E.agentActif='';try{sauver()}catch(e){}}
+if(!E.voixActive){E.voixActive=true;try{sauver()}catch(e){}}
 const $q=(s,r=document)=>r.querySelector(s);
 const ESC=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DPR=Math.min(2,window.devicePixelRatio||1);
@@ -183,9 +186,9 @@ function monterFil(racine,id){
       const r=await boucle({agent:p.agent,entree,historique:hist,profondeur:0,etape:m=>{att.textContent='⏳ '+m},voix:vx});
       const rep=r.texte||(r.creations&&r.creations.length?'C\'est fait.':'Je n\'ai rien à répondre.');
       const loin=document.hidden||!racine.isConnected||racine.offsetParent===null;
+      if(E.voixActive&&!loin){try{parler(rep,vx)}catch(e){}}   // la voix part en même temps que le texte
       fil().push({de:'elle',t:rep,cr:r.creations||[],h:Date.now(),nl:loin||undefined});garder();rendre();majBadges();
       if(document.hidden)envoyerNotif(p.id,rep);
-      if(E.voixActive){try{parler(rep,vx)}catch(e){}}
     }catch(e){fil().push({de:'sys',t:e.message||'Erreur inconnue.',h:Date.now()});garder();rendre()}
     finally{E.moteurPref=prefAvant;if(!$q('#fenAg.on'))E.agentActif=avant;occupe=false}
   }

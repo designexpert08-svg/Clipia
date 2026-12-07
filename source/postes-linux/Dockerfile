@@ -18,7 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       xfce4-session xfwm4 xfdesktop4 xfce4-panel xfce4-settings xfconf xfce4-terminal thunar mousepad ristretto \
       xfce4-whiskermenu-plugin gvfs libglib2.0-bin adwaita-icon-theme elementary-xfce-icon-theme firefox-esr \
       x11vnc novnc python3-websockify fonts-dejavu fonts-noto fonts-noto-color-emoji \
-      ffmpeg imagemagick python3 python3-pip \
+      ffmpeg imagemagick python3 python3-pip python3-venv python3-dev make \
       libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3 \
       $CREATION \
  && sed -i 's/# fr_FR.UTF-8/fr_FR.UTF-8/' /etc/locale.gen && locale-gen \
@@ -51,8 +51,8 @@ RUN useradd -m -u 1000 -s /bin/bash agent \
  && chmod 440 /etc/sudoers.d/agent \
  && mkdir -p /home/agent/travail && chown -R agent:agent /home/agent
 
-COPY poste.py demarrer.sh bureau.py entree.sh equipe.sh routeur.py cerveau.sh voix.py /opt/poste/
-RUN chmod 755 /opt/poste/demarrer.sh /opt/poste/entree.sh /opt/poste/equipe.sh /opt/poste/cerveau.sh && mkdir -p /opt/modeles && chown 1000:1000 /opt/modeles
+COPY poste.py demarrer.sh bureau.py entree.sh equipe.sh routeur.py cerveau.sh voix.py boite-a-outils.sh /opt/poste/
+RUN chmod 755 /opt/poste/demarrer.sh /opt/poste/entree.sh /opt/poste/equipe.sh /opt/poste/cerveau.sh /opt/poste/boite-a-outils.sh && mkdir -p /opt/modeles && chown 1000:1000 /opt/modeles
 # Démarre en root seulement le temps de rendre le disque à l'agent (entree.sh), puis tourne en « agent ».
 WORKDIR /home/agent/travail
 EXPOSE 8100
