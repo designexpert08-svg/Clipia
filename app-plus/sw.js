@@ -18,6 +18,7 @@ const COQUILLE = [
   './js/voix.js',
   './js/guide-voix.js',
   './js/securite.js',
+  './js/tuto-mail.js',
   './js/intro.js',
   './js/diaporama.js',
   './js/systeme.js',

@@ -22,6 +22,8 @@ PORT = int(os.environ.get("PORT") or os.environ.get("POSTE_PORT") or "8100")   #
 TRAVAIL = pathlib.Path(os.environ.get("POSTE_TRAVAIL", str(pathlib.Path.home() / "travail"))).resolve()
 TRAVAIL.mkdir(parents=True, exist_ok=True)
 ECRAN = os.environ.get("POSTE_ECRAN", "1600x900")
+AFFICHAGE = ":" + os.environ.get("POSTE_DISPLAY", "1")          # écran virtuel de cet agent
+PORT_WS = 6079 + int(os.environ.get("POSTE_DISPLAY", "1"))      # websockify de cet agent
 LIMITE = 12000
 
 # ── journal des actions (ce que l'écran en direct affiche) ──────────────────
@@ -147,7 +149,7 @@ def act_capture(m):
     dossier = chemin("captures")
     dossier.mkdir(exist_ok=True)
     f = dossier / time.strftime("ecran-%Y%m%d-%H%M%S.png")
-    subprocess.run(["import", "-display", ":1", "-window", "root", str(f)], check=True, timeout=30)
+    subprocess.run(["import", "-display", AFFICHAGE, "-window", "root", str(f)], check=True, timeout=30)
     return f"Capture du bureau : {f.relative_to(TRAVAIL)}"
 
 
@@ -246,7 +248,7 @@ class Ecran:
             self.spectateurs += 1
             if self.proc is None:
                 self.proc = subprocess.Popen(
-                    ["ffmpeg", "-loglevel", "error", "-f", "x11grab", "-framerate", "5", "-video_size", ECRAN, "-i", ":1",
+                    ["ffmpeg", "-loglevel", "error", "-f", "x11grab", "-framerate", "5", "-video_size", ECRAN, "-i", AFFICHAGE,
                      "-vf", "scale=1280:-2", "-q:v", "7", "-f", "mjpeg", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
                 threading.Thread(target=self._lire, args=(self.proc,), daemon=True).start()
 
@@ -345,7 +347,7 @@ class Service(BaseHTTPRequestHandler):
     def _bureau(self, chemin):
         """Relaie la requête telle quelle (page noVNC ou WebSocket) vers websockify, en local."""
         try:
-            s = socket.create_connection(("127.0.0.1", 6080), timeout=10)
+            s = socket.create_connection(("127.0.0.1", PORT_WS), timeout=10)
         except OSError:
             return self._json(503, {"erreur": "bureau pas encore prêt"})
         ws = self.headers.get("Upgrade", "").lower() == "websocket"

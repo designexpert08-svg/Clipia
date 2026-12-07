@@ -51,10 +51,33 @@ jobs:
           docker exec poste pgrep -l xfdesktop
           docker exec -u agent poste sh -c 'ls ~/Bureau ~/.config/xfce4/panel'
           mkdir -p capture && docker exec -u agent poste import -display :1 -window root /tmp/bureau.png && docker cp poste:/tmp/bureau.png capture/
+      - name: Mode équipe (un service, une machine par agent)
+        run: |
+          set -e
+          docker rm -f poste >/dev/null
+          docker run -d --name equipe -p 8200:8200 -e PORT=8200 -e POSTES="leo:Léo,zen:Zen" -e POSTE_JETON=essai-eq -e POSTE_PAUSE=1 --shm-size 1g \
+            --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID --cap-add KILL clipia-poste
+          for i in $(seq 1 40); do curl -fs http://127.0.0.1:8200/zen/sante && break; sleep 2; done
+          curl -fsS http://127.0.0.1:8200/sante | tee eq ; grep -q '"leo"' eq ; grep -q '"zen"' eq
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8200/leo/do -d '{"action":"ls"}')" = 401
+          curl -fsS -H 'Authorization: Bearer essai-eq' -X POST http://127.0.0.1:8200/zen/do -d '{"action":"write","path":"note.txt","content":"zen"}'
+          curl -fsS -H 'Authorization: Bearer essai-eq' -X POST http://127.0.0.1:8200/leo/do -d '{"action":"shell","cmd":"pwd; ls; echo $DISPLAY"}' | tee r ; grep -q ":1" r ; if grep -q note.txt r; then exit 1; fi
+          curl -fs "http://127.0.0.1:8200/zen/view?t=essai-eq" | grep -q "Machine de Zen"
+          sleep 15
+          curl -fsS -c cj "http://127.0.0.1:8200/zen/bureau/?t=essai-eq" | grep -q "vnc.html"
+          curl -fsS -b cj http://127.0.0.1:8200/zen/bureau/vnc.html | grep -qi "novnc"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b cj http://127.0.0.1:8200/leo/bureau/vnc.html)" = 401
+          curl -s -i -N --max-time 4 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" \
+            -H "Sec-WebSocket-Key: SGVsbG8sIHdvcmxkIQ==" -H "Sec-WebSocket-Protocol: binary" \
+            "http://127.0.0.1:8200/zen/bureau/websockify?t=essai-eq" | head -1 | tee ws ; grep -q " 101" ws
+          test "$(docker exec equipe pgrep -c xfwm4)" = 2
+          docker exec equipe free -m
+          mkdir -p capture && docker exec -u agent equipe import -display :2 -window root /tmp/zen.png && docker cp equipe:/tmp/zen.png capture/bureau-zen.png
       - name: Capture du bureau
         if: always()
         uses: actions/upload-artifact@v4
         with: { name: bureau-agent, path: capture/, if-no-files-found: ignore }
       - name: Journal en cas d'échec
         if: failure()
-        run: docker logs poste | tail -100; docker exec poste sh -c 'tail -n 50 /tmp/session.log /tmp/websockify.log /tmp/x11vnc.log' || true
+        run: |
+          for c in poste equipe; do docker logs $c 2>&1 | tail -60; docker exec $c sh -c 'tail -n 30 /tmp/session-*.log /tmp/websockify-*.log /tmp/x11vnc-*.log /tmp/poste-*.log' || true; done
