@@ -23,12 +23,15 @@ const MOTEURS_VOIX=[
   {id:'elevenlabs',nom:'ElevenLabs v3',note:'La plus expressive (rires, soupirs, chuchotements). Petite offre gratuite chaque mois.',cle:'elevenlabs',lien:'https://elevenlabs.io/app/settings/api-keys',ph:'sk_…'},
   {id:'grok',nom:'Grok (xAI)',note:'Vivante et chaleureuse, rires et soupirs. Payante.',cle:'xai',lien:'https://console.x.ai',ph:'xai-…'},
   {id:'qwen',nom:'Qwen3-TTS (Alibaba)',note:'Naturelle et peu chère. 10 langues.',cle:'qwen',lien:'https://modelstudio.console.alibabacloud.com/',ph:'sk-…'},
+  {id:'cerveau',nom:'Voix Qwen de ta machine Clipia',note:'Naturelle et gratuite, sans clé : tourne sur ton serveur (machine de Clipia). Un peu plus lente.',cle:null,serveur:true},
   {id:'telephone',nom:'Voix du téléphone',note:'Gratuite et hors ligne, mais plus robotique.',cle:null}];
 const DEF={moteur:'',genre:'femme',ambiance:'amie',langue:'fr',eleven:''};
 const cfg=()=>{const c=Object.assign({},DEF,M.lire('voixIA',{}));if(!c.moteur)c.moteur=aCle('gemini')?'gemini':'telephone';return c};
 const ecrireCfg=c=>M.ecrire('voixIA',c);
 const moteurDe=id=>MOTEURS_VOIX.find(m=>m.id===id)||MOTEURS_VOIX[MOTEURS_VOIX.length-1];
-const pret=c=>{const m=moteurDe(c.moteur);return m.id!=='telephone'&&(!m.cle||aCle(m.cle))};
+/* machine de Clipia (cerveau) : adresse et jeton réglés dans Agents → 🖥 Machines */
+const CERV=()=>{const c=M.lire('cerveau',{});return{url:String(c.url||'').replace(/\/+$/,''),jeton:c.jeton||''}};
+const pret=c=>{const m=moteurDe(c.moteur);return m.id!=='telephone'&&(!m.cle||aCle(m.cle))&&(!m.serveur||!!(CERV().url&&CERV().jeton))};
 const langue=c=>LANGUES.find(l=>l[0]===c.langue)||LANGUES[0];
 
 /* ── synthèse ─────────────────────────────────────────────────────────── */
@@ -66,6 +69,10 @@ async function synthIA(texte,c,style){
     const r=await net('https://dashscope-intl.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',{method:'POST',headers:{Authorization:'Bearer '+E.cles.qwen,'Content-Type':'application/json'},body:JSON.stringify({model:'qwen3-tts-flash',input:{text:texte.slice(0,590),voice:QWEN[genre],language_type:lt}}),delai:60000});
     if(!r.ok)throw erreur(r,'Qwen');let j;try{j=JSON.parse(r.texte)}catch(e){throw new Error('Qwen : réponse illisible.')}
     const a=(j.output||{}).audio||{};if(a.data)blob=b64blob(a.data,'audio/wav');else if(a.url){const f=await net(a.url,{binaire:true,delai:60000});if(!f.ok)throw new Error('Qwen : audio introuvable.');blob=f.blob}else throw new Error('Qwen : pas d\'audio.')}
+  else if(c.moteur==='cerveau'){const v=CERV();
+    const r=await net(v.url+'/voix/parler',{method:'POST',headers:{Authorization:'Bearer '+v.jeton,'Content-Type':'application/json'},body:JSON.stringify({texte:texte.slice(0,1200),langue:L[3]}),binaire:true,delai:120000});
+    if(r.status===503)throw new Error('La voix de ta machine Clipia démarre encore (première fois : plusieurs minutes).');
+    if(!r.ok)throw new Error('Voix de ta machine Clipia : erreur '+r.status);blob=r.blob}
   else throw new Error('Voix du téléphone choisie.');
   if(!blob||!blob.size)throw new Error('Audio vide.');
   CACHE.set(cleC,blob);if(CACHE.size>30)CACHE.delete(CACHE.keys().next().value);

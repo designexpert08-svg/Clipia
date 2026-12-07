@@ -30,6 +30,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN apt-get update && (apt-get install -y --no-install-recommends yaru-theme-gtk yaru-theme-icon \
       || apt-get install -y --no-install-recommends arc-theme papirus-icon-theme || true) && rm -rf /var/lib/apt/lists/*
 
+# Machine de Clipia (le cerveau) seulement : variable CERVEAU=1 sur Railway (elle sert aussi à la construction).
+# Ollama (modèles libres sur le processeur), sa voix Qwen3-TTS, et OpenClaw (assistant qui agit sur la machine).
+ARG CERVEAU=
+RUN if [ -n "$CERVEAU" ]; then set -e; \
+      apt-get update && apt-get install -y --no-install-recommends sox zstd && rm -rf /var/lib/apt/lists/*; \
+      curl -fsSL https://ollama.com/install.sh | sh; \
+      pip3 install --no-cache-dir torch torchaudio --index-url https://download.pytorch.org/whl/cpu; \
+      pip3 install --no-cache-dir qwen-tts soundfile; \
+      curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt-get install -y --no-install-recommends nodejs && rm -rf /var/lib/apt/lists/*; \
+      npm install -g openclaw || echo "OpenClaw : installation à refaire depuis le bureau"; \
+      mkdir -p /opt/modeles; \
+    fi
+
 # Utilisateur de l'agent + installation de logiciels encadrée (noms de paquets Debian seulement)
 COPY installer-logiciel /usr/local/bin/installer-logiciel
 RUN useradd -m -u 1000 -s /bin/bash agent \
@@ -38,8 +51,8 @@ RUN useradd -m -u 1000 -s /bin/bash agent \
  && chmod 440 /etc/sudoers.d/agent \
  && mkdir -p /home/agent/travail && chown -R agent:agent /home/agent
 
-COPY poste.py demarrer.sh bureau.py entree.sh equipe.sh routeur.py /opt/poste/
-RUN chmod 755 /opt/poste/demarrer.sh /opt/poste/entree.sh /opt/poste/equipe.sh
+COPY poste.py demarrer.sh bureau.py entree.sh equipe.sh routeur.py cerveau.sh voix.py /opt/poste/
+RUN chmod 755 /opt/poste/demarrer.sh /opt/poste/entree.sh /opt/poste/equipe.sh /opt/poste/cerveau.sh && mkdir -p /opt/modeles && chown 1000:1000 /opt/modeles
 # Démarre en root seulement le temps de rendre le disque à l'agent (entree.sh), puis tourne en « agent ».
 WORKDIR /home/agent/travail
 EXPOSE 8100

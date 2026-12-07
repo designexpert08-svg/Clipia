@@ -9,7 +9,7 @@ const actif=()=>M.lire('guideVoix',true);
 const tu=()=>E.profil.tu!==false;
 const prenom=()=>(E.profil.prenom||'').trim();
 const salut=()=>new Date().getHours()>=18||new Date().getHours()<5?'Bonsoir':'Bonjour';
-const VOUS=[['Choisis','Choisissez'],['choisis','choisissez'],['Touche','Touchez'],['touche','touchez'],['dis-moi','dites-moi'],['crée ta','créez votre'],['copie-la','copiez-la'],['reviens','revenez'],['colle-la','collez-la'],['ton ordinateur','votre ordinateur'],['Ton ordinateur','Votre ordinateur'],["tu n'en as","vous n'en avez"],['te plaisent','vous plaisent'],["t'entends","vous entends"],['tu préfères','vous préférez'],['te parle','vous parle'],['écris ton','écrivez votre'],["t'installer",'vous installer']];
+const VOUS=[['Choisis','Choisissez'],['choisis','choisissez'],['Touche','Touchez'],['touche','touchez'],['dis-moi','dites-moi'],['crée ta','créez votre'],['copie-la','copiez-la'],['reviens','revenez'],['colle-la','collez-la'],['ton ordinateur','votre ordinateur'],['Ton ordinateur','Votre ordinateur'],["tu n'en as","vous n'en avez"],['te plaisent','vous plaisent'],["t'entends","vous entends"],['tu préfères','vous préférez'],['te parle','vous parle'],['écris ton','écrivez votre'],['Écris ton','Écrivez votre'],["t'installer",'vous installer']];
 const forme=t=>tu()?t:VOUS.reduce((a,[x,y])=>a.split(x).join(y),t);
 const css=document.createElement('style');
 css.textContent=`.guide-cible{position:relative;animation:guideP 1.4s ease-in-out infinite;border-color:#7c5cff!important;box-shadow:0 0 0 2px #7c5cff,0 0 22px #7c5cff99!important;border-radius:14px}
@@ -21,13 +21,14 @@ document.head.append(css);
 
 /* ce que Clipia dit, étape par étape (texte à l'écran + voix) */
 const T={
-  0:()=>`${salut()} ! Je suis Clipia, et je vais t'installer pas à pas. Pour commencer, écris ton prénom dans la case, puis touche Suivant.`,
-  1:()=>`Enchantée${prenom()?', '+prenom():''} ! Choisis maintenant comment je te parle : touche « Tu » ou « Vous », puis le ton que tu préfères, puis la longueur de mes réponses.`,
+  /* pas de second « bonjour » : Clipia s'est déjà présentée dans l'intro */
+  0:()=>`On commence l'installation, pas à pas. Écris ton prénom dans la case, puis touche Suivant.`,
+  1:()=>`Enchantée ! Choisis maintenant comment je te parle : touche « Tu » ou « Vous », puis le ton que tu préfères, puis la longueur de mes réponses.`,
   2:()=>`Maintenant, ma voix. Choisis la langue, la voix et le style qui te plaisent, puis touche « Écouter » pour l'essayer. Ensuite, touche « Autoriser et tester le micro » et dis-moi bonjour.`,
   3:()=>`Il me faut un cerveau pour réfléchir. Le plus simple : touche « Groq », crée ta clé gratuite sur le site qui s'ouvre, copie-la, reviens ici, colle-la dans la case et touche « Tester ». Dès qu'elle marche, je passe à la suite.`,
   4:()=>imagesPretes()?`Les images sont déjà activées. Touche Suivant.`:`Pour que je crée des images et des clips, touche « Activer les images » et choisis le service gratuit.`,
   5:()=>`Dernière étape, facultative : relier ton ordinateur. Si tu n'en as pas besoin maintenant, touche simplement « Passer ».`,
-  6:()=>`Tout est prêt${prenom()?', '+prenom():''} ! Touche « Commencer », puis touche la sphère pour me parler.`};
+  6:()=>`Tout est prêt ! Touche « Commencer », puis touche la sphère pour me parler.`};
 const BRAVO={0:'Parfait !',1:'C\'est noté !',2:'Je t\'entends bien !',3:'Mon cerveau fonctionne !',4:'Les images sont prêtes !',5:'Ton ordinateur est relié !'};
 /* l'élément à montrer du doigt */
 const CIBLE={0:'#aPrenom',1:'#aTu',2:'#aEcoute',3:'#aMot [data-m="groq"]',4:'#aImgBtn,#aImg',5:'#aPasse',6:'#aSuiv'};
