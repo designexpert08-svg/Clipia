@@ -2,7 +2,13 @@
 # Bureau virtuel (écran :1) façon Ubuntu léger (Xfce), bureau utilisable à distance (noVNC),
 # puis le service de l'agent.
 set -e
-: "${POSTE_JETON:?POSTE_JETON manquant}"
+# Jeton de la machine : fourni, ou créé une fois et gardé dans le dossier de l'agent (affiché dans le journal)
+if [ -z "$POSTE_JETON" ]; then
+  F="$HOME/.poste-jeton"
+  [ -s "$F" ] || { python3 -c 'import secrets;print(secrets.token_urlsafe(24))' > "$F"; chmod 600 "$F"; }
+  POSTE_JETON="$(cat "$F")"; export POSTE_JETON
+  echo "[poste] jeton de la machine de ${POSTE_NOM:-${POSTE_AGENT:-agent}} : $POSTE_JETON"
+fi
 LARGEUR="${POSTE_ECRAN:-1600x900}"
 rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
 Xvfb :1 -screen 0 "${LARGEUR}x24" -nolisten tcp &

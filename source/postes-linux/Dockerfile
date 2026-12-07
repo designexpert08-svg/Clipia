@@ -38,10 +38,10 @@ RUN useradd -m -u 1000 -s /bin/bash agent \
  && chmod 440 /etc/sudoers.d/agent \
  && mkdir -p /home/agent/travail && chown -R agent:agent /home/agent
 
-COPY poste.py demarrer.sh bureau.py /opt/poste/
-RUN chmod 755 /opt/poste/demarrer.sh
-USER agent
+COPY poste.py demarrer.sh bureau.py entree.sh /opt/poste/
+RUN chmod 755 /opt/poste/demarrer.sh /opt/poste/entree.sh
+# Démarre en root seulement le temps de rendre le disque à l'agent (entree.sh), puis tourne en « agent ».
 WORKDIR /home/agent/travail
 EXPOSE 8100
 HEALTHCHECK --interval=30s --timeout=5s CMD curl -fs http://127.0.0.1:8100/sante || exit 1
-CMD ["/opt/poste/demarrer.sh"]
+CMD ["/opt/poste/entree.sh"]
