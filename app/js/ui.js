@@ -55,7 +55,7 @@ function dessiner(t){
   const vit=m==='travail'?2.8:m==='ecoute'?1.5:m==='parle'?1.2:.55;S3.vit+=(vit-S3.vit)*.05;
   let amp=m==='ecoute'?.05+E.niveau*.12:m==='parle'?.06+.05*Math.abs(Math.sin(t/140))*Math.abs(Math.sin(t/330+1)):m==='travail'?.04*Math.sin(t/180):.015*Math.sin(t/1200);
   S3.amp+=(amp-S3.amp)*.18;S3.rot+=.004*S3.vit;S3.tx+=S3.vy;S3.ty+=S3.vx;S3.vx*=.94;S3.vy*=.94;S3.tx+=(.25-S3.tx)*.01;
-  const accOn=document.getElementById('v-accueil').classList.contains('on');S3.ty2=(S3.ty2===undefined?.34:S3.ty2)+((accOn?.145:.34)-(S3.ty2===undefined?.34:S3.ty2))*.12;S3.sc=(S3.sc||1)+((accOn?.62:1)-(S3.sc||1))*.12;const base=Math.min(W,H*.6)*.29*S3.sc*(1+S3.amp),X=W/2,Y=H*S3.ty2;cx.clearRect(0,0,W,H);
+  const accOn=document.getElementById('v-accueil').classList.contains('on')||document.body.classList.contains('sphere-haut');S3.ty2=(S3.ty2===undefined?.34:S3.ty2)+((accOn?.145:.34)-(S3.ty2===undefined?.34:S3.ty2))*.12;S3.sc=(S3.sc||1)+((accOn?.62:1)-(S3.sc||1))*.12;const base=Math.min(W,H*.6)*.29*S3.sc*(1+S3.amp),X=W/2,Y=H*S3.ty2;cx.clearRect(0,0,W,H);
   const [r,g,b]=coul.map(Math.round);const gr=cx.createRadialGradient(X,Y,base*.2,X,Y,base*2.3);gr.addColorStop(0,`rgba(${r},${g},${b},.30)`);gr.addColorStop(.5,`rgba(${r},${g},${b},.08)`);gr.addColorStop(1,'rgba(8,10,28,0)');cx.fillStyle=gr;cx.fillRect(0,0,W,H);
   const ca=Math.cos(S3.rot+S3.ty),sa=Math.sin(S3.rot+S3.ty),cb=Math.cos(S3.tx),sb=Math.sin(S3.tx),out=[];
   for(let i=0;i<NP;i++){const p=PTS[i],w=1+S3.amp*1.4*Math.sin(t/260+p[0]*5+p[1]*4+(m==='parle'?p[2]*6:0))+(pique>.01?pique*DIR.reduce((acc,d)=>{const q=p[0]*d[0]+p[1]*d[1]+p[2]*d[2];return q>0?acc+Math.pow(q,14)*d[3]*1.05:acc},0):0),x0=p[0]*w,y0=p[1]*w,z0=p[2]*w,x=x0*ca+z0*sa,z=-x0*sa+z0*ca;out.push([x,y0*cb-z*sb,y0*sb+z*cb,p[3]])}
@@ -70,7 +70,7 @@ requestAnimationFrame(dessiner);
 let _dp=null;
 cv.addEventListener('pointerdown',e=>{_dp={x:e.clientX,y:e.clientY,t:Date.now(),m:false}});
 cv.addEventListener('pointermove',e=>{if(!_dp)return;const dx=e.clientX-_dp.x,dy=e.clientY-_dp.y;if(Math.abs(dx)+Math.abs(dy)>8)_dp.m=true;S3.vx+=dx*.00018;S3.vy+=dy*.00018;_dp.x=e.clientX;_dp.y=e.clientY});
-cv.addEventListener('pointerup',()=>{if(_dp&&!_dp.m&&Date.now()-_dp.t<500&&$('#v-parler').classList.contains('on'))basculeConv();_dp=null});
+cv.addEventListener('pointerup',()=>{if(_dp&&!_dp.m&&Date.now()-_dp.t<500){if($('#v-parler').classList.contains('on'))basculeConv();else if($('#v-accueil').classList.contains('on')){changerVue('parler');if(!E.conversation)basculeConv()}}_dp=null});
 
 /* ═══ PETITS OUTILS D'INTERFACE ═════════════════════════════════════════════ */
 const majEtat=(t,type)=>{$('#etatTexte').textContent=t;$('#point').className='point'+(type?' '+type:'')};
@@ -151,10 +151,12 @@ async function demander(texte,opts){
     E.creation=false;
     const rep=r.texte||(r.creations.length?'C\'est fait.':'Je n\'ai rien à répondre.');
     E.messages.push({role:'user',contenu:texte},{role:'assistant',contenu:rep,cr:r.creations});sauver();
+    const dire=!!(rep&&(E.voixActive||(opts&&opts.voix)));
+    E.occupe=false;if(dire)parler(rep,vx);   // la voix part en même temps que le texte s'affiche
     await afficher({moi:texte,elle:rep,creations:r.creations,sys:r.moteur==='libre'&&moteursPrets()[0]!=='libre'?'':''});
-    majEtat('Prête');E.occupe=false;majMoteur();
+    if(!E.parle)majEtat('Prête');majMoteur();
     if(r.creations.length&&M.lire('autoSave',!!NATIF)){for(const id of r.creations){const c=await BD.lire(id);if(c)await enregistrerSiBesoin(c)}toast('✓ Enregistré dans <b>Téléchargements/Clipia</b>')}
-    if(rep&&(E.voixActive||(opts&&opts.voix)))parler(rep,vx);else if(E.conversation)relancerEcoute();
+    if(!dire&&E.conversation)relancerEcoute();
   }catch(e){
     E.occupe=false;E.creation=false;afficher({moi:texte,sys:e.message||'Erreur inconnue.'});majEtat('Erreur','off');
     if(moteursPrets()[0]==='libre'&&!M.lire('conseilCle',false)){M.ecrire('conseilCle',true);setTimeout(()=>changerVue('reglages'),900)}
@@ -166,7 +168,17 @@ const synth=window.speechSynthesis;let voixDispo=[];
 function remplirVoix(l,auto){const sel=$('#voix');if(!sel)return;sel.innerHTML=l.map(v=>`<option value="${esc(v.nom)}">${esc(v.nom)} (${esc(v.langue)})</option>`).join('');if(E.voixNom&&l.some(v=>v.nom===E.voixNom))sel.value=E.voixNom;else if(l[0]){E.voixNom=l[0].nom;sel.value=E.voixNom}const a=$('#aideVoix');if(a)a.textContent=l.length?l.length+' voix française(s) disponible(s).':'Aucune voix française : Réglages Android → Langues → Synthèse vocale.'}
 let chargerVoix=()=>{if(!synth)return;let l=synth.getVoices().filter(v=>/^fr/i.test(v.lang));if(!l.length)l=synth.getVoices();voixDispo=l;remplirVoix(l.map(v=>({nom:v.name,langue:v.lang})))};
 if(synth){synth.onvoiceschanged=()=>chargerVoix()}
-const finParole=()=>{E.parle=false;majEtat('Prête');if(E.conversation)relancerEcoute()};
+const finParole=()=>{E.parle=false;if(E.guet){E.guet=false;try{NATIF.annulerEcoute()}catch(e){}}majEtat('Prête');if(E.conversation)relancerEcoute()};
+/* Mots de la personne : « stop » coupe la parole, « Clipia » la réveille. */
+const motsDe=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9' -]+/g,' ').trim();
+const estStop=t=>{const m=motsDe(t);return m.split(/\s+/).length<=4&&/\b(stop|stoppe|stopper|arrete|arretez|arrete toi|tais toi|taisez vous|silence|chut|ca suffit|tais-toi)\b/.test(m)};
+function entendu(t){const m=motsDe(t);
+  if(estStop(t)){stopParole();E.parle=false;majEtat('Prête');if(E.conversation)relancerEcoute();return true}
+  if(/^(ok |hey |he |eh |dis )?(clipia|clip ia|klipia|clipya)$/.test(m)){parler('Oui, je t\'écoute.',Object.assign(voixEff(),{force:true}));return true}
+  const reste=String(t).trim().replace(/^(?:ok|hey|hé|he|eh|dis)?[\s,]*(?:clipia|clip ia|klipia|clipya)[\s,.!?:]+/i,'');
+  if(reste!==String(t).trim()&&reste.length>1){demander(reste);return true}
+  return false}
+const guetter=()=>{if(!NATIF||!E.parle||!E.conversation||E.guet||!NATIF.guetter)return;E.guet=true;try{NATIF.guetter()}catch(e){E.guet=false}};
 let parler=(t,vx)=>{if(!synth){finParole();return}vx=vx||{};synth.cancel();arreterEcoute();const u=new SpeechSynthesisUtterance(nettoyerParole(t));const v=voixDispo.find(x=>x.name===(vx.nom||E.voixNom));if(v){u.voice=v;u.lang=v.lang}else u.lang='fr-FR';u.rate=vx.vitesse||E.vitesse;u.pitch=vx.hauteur||1;u.onstart=()=>{E.parle=true;majEtat('Clipia parle…','att')};u.onend=finParole;u.onerror=finParole;synth.speak(u)};
 let stopParole=()=>{if(synth)synth.cancel();E.parle=false};
 const Reco=window.SpeechRecognition||window.webkitSpeechRecognition;let reco=null,recoOn=false,arretVoulu=false;
@@ -174,12 +186,14 @@ function creerReco(){if(!Reco)return null;const r=new Reco();r.lang='fr-FR';r.co
   r.onstart=()=>{recoOn=true;E.ecoute=true;majMode();majEtat('Je t\'écoute…','att')};
   r.onresult=ev=>{let f='',i2='';for(let i=0;i<ev.results.length;i++){const t=ev.results[i][0].transcript;if(ev.results[i].isFinal)f+=t;else i2+=t}zone.value=(f||i2).trim();afficher({moi:zone.value});E.niveau=.5};
   r.onerror=ev=>{recoOn=false;E.ecoute=false;majMode();if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){E.conversation=false;majMode();afficher({sys:'Le micro est bloqué : autorise-le puis réessaie.'});majEtat('Micro refusé','off')}else if(ev.error==='no-speech'){majEtat('Prête');if(E.conversation)relancerEcoute()}else majEtat('Prête')};
-  r.onend=()=>{recoOn=false;E.ecoute=false;majMode();const t=zone.value.trim();if(!arretVoulu&&t)demander(t);else if(!arretVoulu&&E.conversation)relancerEcoute();else majEtat('Prête');arretVoulu=false};return r}
+  r.onend=()=>{recoOn=false;E.ecoute=false;majMode();const t=zone.value.trim();if(!arretVoulu&&t){if(!entendu(t))demander(t)}else if(!arretVoulu&&E.conversation)relancerEcoute();else majEtat('Prête');arretVoulu=false};return r}
 let demarrerEcoute=()=>{if(!Reco){afficher({sys:'La dictée n\'est pas disponible ici : utilise Chrome ou l\'application Android.'});return}if(recoOn)return;stopParole();if(!reco)reco=creerReco();zone.value='';try{reco.start()}catch(e){}};
 let arreterEcoute=()=>{if(reco&&recoOn){arretVoulu=true;try{reco.stop()}catch(e){}}};
 const relancerEcoute=()=>{if(!E.conversation||E.occupe)return;setTimeout(()=>{if(E.conversation&&!E.occupe&&!E.ecoute&&!E.parle)demarrerEcoute()},350)};
 function majMode(){$('#bMicro').classList.toggle('on',E.conversation||E.ecoute);$('#modeTexte').textContent=E.conversation?'Conversation vocale active — touche pour arrêter':'Touche la sphère ou le micro : conversation vocale continue'}
-function basculeConv(){if(E.parle){stopParole();E.conversation=true;majMode();relancerEcoute();return}E.conversation=!E.conversation;majMode();if(E.conversation)demarrerEcoute();else{arreterEcoute();stopParole();majEtat('Prête')}}
+/* Toucher la sphère (ou le micro) : elle se met à écouter ; toucher encore : elle s'éteint, même si elle parlait. */
+function basculeConv(){if(E.conversation||E.parle||E.ecoute){E.conversation=false;majMode();arreterEcoute();stopParole();E.parle=false;majEtat('Prête');return}
+  E.conversation=true;majMode();demarrerEcoute()}
 $('#bMicro').onclick=basculeConv;
 $('#bClavier').onclick=()=>{$('#saisie').classList.toggle('on');if($('#saisie').classList.contains('on'))zone.focus()};
 $('#bEnvoi').onclick=()=>demander(zone.value);
@@ -193,16 +207,17 @@ $('#bHist').onclick=async()=>{const h=$('#hist');h.innerHTML='';if(!E.messages.l
 /* application Android : voix du téléphone */
 if(NATIF){
   window.__clipiaVoix={
-    debut(){E.ecoute=true;majMode();majEtat('Je t\'écoute…','att')},
+    debut(){if(E.guet)return;E.ecoute=true;majMode();majEtat('Je t\'écoute…','att')},
     niveau(v){E.niveau=Math.max(0,Math.min(1,(v+2)/12))},
-    partiel(t){zone.value=t;afficher({moi:t})},
-    final(t){E.ecoute=false;E.niveau=0;majMode();const x=(t||'').trim();zone.value=x;if(x)demander(x);else if(E.conversation)relancerEcoute();else majEtat('Prête')},
-    erreur(code){E.ecoute=false;E.niveau=0;majMode();
+    partiel(t){if(E.guet){if(estStop(t)){E.guet=false;try{NATIF.annulerEcoute()}catch(e){}stopParole();E.parle=false;majEtat('Prête');if(E.conversation)relancerEcoute()}return}zone.value=t;afficher({moi:t})},
+    final(t){const x=(t||'').trim();if(E.guet){E.guet=false;if(estStop(x)){stopParole();E.parle=false;majEtat('Prête');if(E.conversation)relancerEcoute()}else if(E.parle)setTimeout(guetter,300);return}
+      E.ecoute=false;E.niveau=0;majMode();zone.value=x;if(x){if(!entendu(x))demander(x)}else if(E.conversation)relancerEcoute();else majEtat('Prête')},
+    erreur(code){if(E.guet){E.guet=false;if(E.parle)setTimeout(guetter,600);return}E.ecoute=false;E.niveau=0;majMode();
       if(code==='not-allowed'){E.conversation=false;majMode();afficher({sys:'Le micro est refusé : autorise le microphone pour Clipia dans les réglages Android de l\'application.'});majEtat('Micro refusé','off')}
       else if(code==='indisponible'){E.conversation=false;majMode();afficher({sys:'La reconnaissance vocale n\'est pas installée : installe « Services vocaux Google » depuis le Play Store.'});majEtat('Prête')}
       else if(code==='reseau'){afficher({sys:'La dictée a besoin d\'Internet.'});majEtat('Prête')}
       else{majEtat('Prête');if(E.conversation)relancerEcoute()}},
-    paroleDebut(){E.parle=true;majEtat('Clipia parle…','att')},paroleFin(){finParole()}
+    paroleDebut(){const deja=E.parle;E.parle=true;majEtat('Clipia parle…','att');if(!deja&&E.conversation)setTimeout(guetter,800)},paroleFin(){finParole()}
   };
   demarrerEcoute=()=>{if(E.ecoute)return;zone.value='';try{NATIF.stopParole();NATIF.ecouter()}catch(e){}};
   arreterEcoute=()=>{try{NATIF.stopEcoute()}catch(e){}E.ecoute=false;E.niveau=0;majMode()};

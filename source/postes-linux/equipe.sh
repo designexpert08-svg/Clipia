@@ -25,5 +25,11 @@ for e in $(echo "$LISTE" | tr ',' ' '); do
   sleep "${POSTE_PAUSE:-3}"     # démarrages échelonnés : moins de pic de mémoire
 done
 export POSTE_ROUTES="${ROUTES#,}"
+# Boîte à outils commune (OpenMontage, FreeLLMAPI, ArtCraft) : installée une fois pour toutes les machines,
+# puis seulement démarrée. Désactivable avec OUTILS=0.
+if [ "${OUTILS:-1}" != "0" ] && [ -f /opt/poste/boite-a-outils.sh ]; then
+  if [ -d /home/agent/outils/OpenMontage ]; then bash /opt/poste/boite-a-outils.sh demarrer >/tmp/outils.log 2>&1 &
+  else bash /opt/poste/boite-a-outils.sh >/tmp/outils.log 2>&1 & fi
+fi
 if [ -n "$CERVEAU" ]; then . /opt/poste/cerveau.sh; export POSTE_SERVICES="ollama=11434,voix=8090"; fi
 exec python3 /opt/poste/routeur.py

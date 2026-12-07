@@ -311,6 +311,7 @@ public class MainActivity extends AppCompatActivity {
         montrerHorsLigne(false);
         if (estAssist(getIntent())) assistEnAttente = true;
         capterPair(getIntent());
+        lireAgentNotif(getIntent());
         vue.loadUrl(ACCUEIL);
     }
 
@@ -387,7 +388,8 @@ public class MainActivity extends AppCompatActivity {
                     new String[]{Manifest.permission.RECORD_AUDIO}, DEMANDE_MICRO);
             return;
         }
-        if (voix != null) voix.stop();
+        if (voix != null && !garderVoix) voix.stop();
+        garderVoix = false;
 
         libererMicro();
         micro = SpeechRecognizer.createSpeechRecognizer(this);
@@ -470,7 +472,11 @@ public class MainActivity extends AppCompatActivity {
     private void preparerVoix() {
         voix = new TextToSpeech(this, statut -> {
             voixPrete = (statut == TextToSpeech.SUCCESS);
-            if (!voixPrete) return;
+            if (!voixPrete) {
+                if (paroleEnAttente != null) { paroleEnAttente = null; versJs("window.__clipiaVoix&&window.__clipiaVoix.paroleFin()"); }
+                voix = null;
+                return;
+            }
             try { voix.setLanguage(Locale.FRENCH); } catch (Exception ignore) {}
             voix.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String id) {
@@ -479,6 +485,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 @Override public void onDone(String id) {
                     if (id != null && id.startsWith("synth:")) { synthTermine(id, true); return; }
+                    if (id != null && id.startsWith("clipia:")) return;   // un morceau : la suite arrive
                     versJs("window.__clipiaVoix&&window.__clipiaVoix.paroleFin()");
                 }
                 @Override public void onError(String id) {
@@ -487,6 +494,7 @@ public class MainActivity extends AppCompatActivity {
                 }
             });
             versJs("window.dispatchEvent(new Event('clipia-voix-prete'))");
+            if (paroleEnAttente != null) { final String t = paroleEnAttente; paroleEnAttente = null; principal.post(() -> parlerInterne(t)); }
         });
     }
 
@@ -504,10 +512,56 @@ public class MainActivity extends AppCompatActivity {
         return a.equals("com.clendax.clipia.ASSIST") || a.equals(Intent.ACTION_ASSIST);
     }
 
+    // ------------------------------------------------------------------
+    // Notifications des agents (« Clipia Chat »)
+    // ------------------------------------------------------------------
+    private volatile String agentNotif = "";
+    private static final String CANAL_AGENTS = "clipia_agents";
+    private static final int DEMANDE_NOTIF = 4711;
+
+    private boolean lireAgentNotif(Intent i) {
+        if (i == null) return false;
+        String a = i.getStringExtra("clipia_agent");
+        if (a == null || a.isEmpty()) return false;
+        i.removeExtra("clipia_agent");
+        agentNotif = a;
+        if (vue != null) versJs("window.__clipiaAgent&&window.__clipiaAgent(" + org.json.JSONObject.quote(a) + ")");
+        return true;
+    }
+
+    /** valeur = JSON {id, titre, texte}. Affiche une notification ; la toucher ouvre la discussion de l'agent. */
+    private String notifier(String valeur) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(valeur == null ? "{}" : valeur);
+            String id = o.optString("id", "clipia"), titre = o.optString("titre", "Clipia"), texte = o.optString("texte", "");
+            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, "android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                principal.post(() -> androidx.core.app.ActivityCompat.requestPermissions(this, new String[]{"android.permission.POST_NOTIFICATIONS"}, DEMANDE_NOTIF));
+                return "permission";
+            }
+            android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CANAL_AGENTS) == null) {
+                android.app.NotificationChannel c = new android.app.NotificationChannel(CANAL_AGENTS, "Messages des agents", android.app.NotificationManager.IMPORTANCE_HIGH);
+                c.setDescription("Clipia et ses agents te posent une question ou te donnent un résultat.");
+                nm.createNotificationChannel(c);
+            }
+            Intent ouvrir = new Intent(this, MainActivity.class).putExtra("clipia_agent", id).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(this, id.hashCode(), ouvrir,
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+            androidx.core.app.NotificationCompat.Builder b = new androidx.core.app.NotificationCompat.Builder(this, CANAL_AGENTS)
+                    .setSmallIcon(R.mipmap.ic_launcher).setContentTitle(titre).setContentText(texte)
+                    .setStyle(new androidx.core.app.NotificationCompat.BigTextStyle().bigText(texte))
+                    .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(pi);
+            androidx.core.app.NotificationManagerCompat.from(this).notify(id.hashCode(), b.build());
+            return "ok";
+        } catch (SecurityException e) { return "permission"; }
+        catch (Exception e) { return String.valueOf(e.getMessage()); }
+    }
+
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (lireAgentNotif(intent)) return;
         if (capterPair(intent)) return;
         Uri d = intent.getData();
         if (d != null && "clipia".equals(d.getScheme()) && "oauth".equals(d.getHost()) && vue != null) {
@@ -521,8 +575,18 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    /** Écoute pendant que Clipia parle (pour entendre « stop ») : la voix n'est pas coupée. */
+    private volatile boolean garderVoix = false;
+    /** Texte demandé avant que la synthèse vocale soit prête : dit dès qu'elle l'est. */
+    private String paroleEnAttente = null;
+
     private void parlerInterne(String texte) {
-        if (!voixPrete || voix == null || texte == null || texte.trim().isEmpty()) {
+        if (texte == null || texte.trim().isEmpty()) {
+            versJs("window.__clipiaVoix&&window.__clipiaVoix.paroleFin()");
+            return;
+        }
+        if (!voixPrete || voix == null) {
+            if (voix != null) { paroleEnAttente = texte; return; }   // moteur en cours de démarrage
             versJs("window.__clipiaVoix&&window.__clipiaVoix.paroleFin()");
             return;
         }
@@ -530,9 +594,23 @@ public class MainActivity extends AppCompatActivity {
         voix.setSpeechRate(vitesseVoix);
         voix.setPitch(hauteurVoix);
         if (voixChoisie != null) appliquerVoix(voixChoisie);
-        HashMap<String, String> p = new HashMap<>();
-        p.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "clipia");
-        voix.speak(texte, TextToSpeech.QUEUE_FLUSH, p);
+        // Le moteur refuse les textes trop longs (souvent 4000 caractères) : on découpe en morceaux de phrases.
+        int max = 3000;
+        try { max = Math.min(3000, TextToSpeech.getMaxSpeechInputLength() - 100); } catch (Exception ignore) {}
+        ArrayList<String> morceaux = new ArrayList<>();
+        StringBuilder cour = new StringBuilder();
+        for (String ph : texte.split("(?<=[.!?…;:])\\s+")) {
+            while (ph.length() > max) { if (cour.length() > 0) { morceaux.add(cour.toString()); cour.setLength(0); } morceaux.add(ph.substring(0, max)); ph = ph.substring(max); }
+            if (cour.length() + ph.length() + 1 > max && cour.length() > 0) { morceaux.add(cour.toString()); cour.setLength(0); }
+            if (cour.length() > 0) cour.append(' ');
+            cour.append(ph);
+        }
+        if (cour.length() > 0) morceaux.add(cour.toString());
+        for (int k = 0; k < morceaux.size(); k++) {
+            HashMap<String, String> p = new HashMap<>();
+            p.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, k == morceaux.size() - 1 ? "clipia" : "clipia:" + k);
+            voix.speak(morceaux.get(k), k == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, p);
+        }
     }
 
     /** Fin de la synthese vers un fichier : renvoie le WAV en base64 a la page. */
@@ -626,6 +704,15 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void ecouter(final String cle) {
             if (!autorise(cle)) return; principal.post(MainActivity.this::demarrerEcouteInterne); }
+
+        @JavascriptInterface
+        public void guetter(final String cle) {
+            if (!autorise(cle)) return;
+            principal.post(() -> { if (ecouteEnCours) return; garderVoix = true; demarrerEcouteInterne(); });
+        }
+
+        @JavascriptInterface
+        public void annulerEcoute() { principal.post(MainActivity.this::libererMicro); }
 
         @JavascriptInterface
         public void stopEcoute() { principal.post(MainActivity.this::arreterEcouteInterne); }
@@ -1022,6 +1109,8 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public String action(final String cle, final String nom, final String valeur) {
             if (!autorise(cle)) return "refuse";
+            if ("quitter".equals(nom)) { principal.post(() -> finishAndRemoveTask()); return "ok"; }
+            if ("notifier".equals(nom)) return notifier(valeur);
             try {
                 Intent i = null;
                 switch (nom) {
@@ -1055,6 +1144,10 @@ public class MainActivity extends AppCompatActivity {
                 return "ok";
             } catch (Exception e) { return String.valueOf(e.getMessage()); }
         }
+
+        /** Agent dont la notification a ouvert l'application (vide sinon) ; lu une seule fois. */
+        @JavascriptInterface
+        public String agentEnAttente() { String a = agentNotif; agentNotif = ""; return a == null ? "" : a; }
 
         @JavascriptInterface
         public String lampe(final String cle, final boolean on) {
