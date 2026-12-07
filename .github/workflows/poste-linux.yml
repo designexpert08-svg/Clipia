@@ -36,6 +36,25 @@ jobs:
           curl -s --max-time 6 "http://127.0.0.1:8100/flux?t=essai-ci" -o flux.bin || true
           test "$(wc -c < flux.bin)" -gt 5000
           curl -fs "http://127.0.0.1:8100/view?t=essai-ci" | grep -q "Machine de Essai"
+      - name: Vrai bureau (Xfce) et bureau à distance (noVNC)
+        run: |
+          set -e
+          sleep 15
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8100/bureau/vnc.html)" = 401
+          curl -fsS -c cj "http://127.0.0.1:8100/bureau/?t=essai-ci" | grep -q "vnc.html"
+          curl -fsS -b cj http://127.0.0.1:8100/bureau/vnc.html | grep -qi "novnc"
+          curl -s -i -N --max-time 4 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" \
+            -H "Sec-WebSocket-Key: SGVsbG8sIHdvcmxkIQ==" -H "Sec-WebSocket-Protocol: binary" \
+            "http://127.0.0.1:8100/bureau/websockify?t=essai-ci" | head -1 | tee ws ; grep -q " 101" ws
+          docker exec poste pgrep -l xfwm4
+          docker exec poste pgrep -l xfce4-panel
+          docker exec poste pgrep -l xfdesktop
+          docker exec poste sh -c 'ls ~/Bureau ~/.config/xfce4/panel'
+          mkdir -p capture && docker exec poste import -display :1 -window root /tmp/bureau.png && docker cp poste:/tmp/bureau.png capture/
+      - name: Capture du bureau
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: bureau-agent, path: capture/, if-no-files-found: ignore }
       - name: Journal en cas d'échec
         if: failure()
-        run: docker logs poste | tail -100
+        run: docker logs poste | tail -100; docker exec poste sh -c 'tail -50 /tmp/session.log /tmp/websockify.log /tmp/x11vnc.log' || true

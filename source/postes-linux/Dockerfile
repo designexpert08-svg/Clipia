@@ -1,4 +1,4 @@
-# Clipia — la machine Linux d'un agent : bureau virtuel, navigateur pilotable,
+# Clipia — la machine Linux d'un agent : vrai bureau façon Ubuntu léger (Xfce, dock, icônes), navigateur pilotable,
 # logiciels libres de création, et un écran visible en direct depuis le téléphone.
 #
 #   docker build -t clipia-poste .                         # complet (Blender, Inkscape, FreeCAD…)
@@ -14,7 +14,10 @@ ENV DEBIAN_FRONTEND=noninteractive LANG=fr_FR.UTF-8 LC_ALL=fr_FR.UTF-8 TZ=Europe
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       locales tzdata ca-certificates curl wget git unzip zip sudo procps \
-      xvfb fluxbox xterm x11-utils xdotool fonts-dejavu fonts-noto fonts-noto-color-emoji \
+      xvfb x11-utils xdotool dbus-x11 \
+      xfce4-session xfwm4 xfdesktop4 xfce4-panel xfce4-settings xfconf xfce4-terminal thunar mousepad ristretto \
+      xfce4-whiskermenu-plugin gvfs libglib2.0-bin adwaita-icon-theme elementary-xfce-icon-theme firefox-esr \
+      x11vnc novnc python3-websockify fonts-dejavu fonts-noto fonts-noto-color-emoji \
       ffmpeg imagemagick python3 python3-pip \
       libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3 \
       $CREATION \
@@ -22,6 +25,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
  && pip3 install --no-cache-dir playwright==1.49.1 \
  && python3 -m playwright install --with-deps chromium \
  && rm -rf /var/lib/apt/lists/*
+
+# Thème façon Ubuntu (Yaru) s'il existe dans Debian, sinon Arc et Papirus : jamais bloquant
+RUN apt-get update && (apt-get install -y --no-install-recommends yaru-theme-gtk yaru-theme-icon \
+      || apt-get install -y --no-install-recommends arc-theme papirus-icon-theme || true) && rm -rf /var/lib/apt/lists/*
 
 # Utilisateur de l'agent + installation de logiciels encadrée (noms de paquets Debian seulement)
 COPY installer-logiciel /usr/local/bin/installer-logiciel
@@ -31,7 +38,7 @@ RUN useradd -m -u 1000 -s /bin/bash agent \
  && chmod 440 /etc/sudoers.d/agent \
  && mkdir -p /home/agent/travail && chown -R agent:agent /home/agent
 
-COPY poste.py demarrer.sh /opt/poste/
+COPY poste.py demarrer.sh bureau.py /opt/poste/
 RUN chmod 755 /opt/poste/demarrer.sh
 USER agent
 WORKDIR /home/agent/travail

@@ -11,14 +11,14 @@ Points d'accès (port 8100) :
 
 Le jeton (POSTE_JETON) est propre à chaque machine. Tout reste dans /home/agent/travail.
 """
-import collections, hmac, html, json, os, pathlib, queue, shutil, subprocess, threading, time
+import collections, hmac, html, json, os, pathlib, queue, shutil, socket, subprocess, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote_plus, urlparse
 
 JETON = os.environ["POSTE_JETON"]
 AGENT = os.environ.get("POSTE_AGENT", "agent")
 NOM = os.environ.get("POSTE_NOM", AGENT)
-PORT = int(os.environ.get("POSTE_PORT", "8100"))
+PORT = int(os.environ.get("PORT") or os.environ.get("POSTE_PORT") or "8100")   # PORT : donné par Railway
 TRAVAIL = pathlib.Path(os.environ.get("POSTE_TRAVAIL", str(pathlib.Path.home() / "travail"))).resolve()
 TRAVAIL.mkdir(parents=True, exist_ok=True)
 ECRAN = os.environ.get("POSTE_ECRAN", "1600x900")
@@ -267,11 +267,11 @@ header b{flex:1}.pt{width:10px;height:10px;border-radius:50%;background:#43e6a8;
 #e{flex:0 0 auto;background:#000;display:flex;justify-content:center}#e img{max-width:100%;max-height:60vh}
 #j{flex:1;overflow:auto;padding:8px 12px}#j p{margin:6px 0;color:#a9afd6}#j p b{color:#eef0ff}.ko{color:#ff7a8a!important}
 #now{padding:8px 12px;background:#11153a;border-bottom:1px solid #2a3070}</style></head><body>
-<header><span class="pt"></span><b>🖥 Machine de __NOM__</b><small id="h"></small></header>
+<header><span class="pt"></span><b>🖥 Machine de __NOM__</b><a id="bur" style="color:#c9bcff;font-weight:600;text-decoration:none;border:1px solid #4b4f9a;border-radius:16px;padding:5px 10px">🖱 Utiliser le bureau</a><small id="h"></small></header>
 <div id="e"><img id="i" alt="Écran de la machine"></div><div id="now">…</div><div id="j"></div>
 <script>
 const t=new URLSearchParams(location.search).get('t')||'';const b=location.pathname.replace(/\\/view$/,'');
-document.getElementById('i').src=b+'/flux?t='+encodeURIComponent(t);
+document.getElementById('i').src=b+'/flux?t='+encodeURIComponent(t);document.getElementById('bur').href=b+'/bureau/?t='+encodeURIComponent(t);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function maj(){try{const r=await fetch(b+'/journal?t='+encodeURIComponent(t));const L=await r.json();
  const d=L[L.length-1];document.getElementById('now').innerHTML=d?'En ce moment : <b>'+esc(d.action)+'</b> '+esc(d.detail):'En attente d\\'une mission…';
@@ -279,6 +279,30 @@ async function maj(){try{const r=await fetch(b+'/journal?t='+encodeURIComponent(
  document.getElementById('h').textContent=new Date().toLocaleTimeString('fr-FR')}catch(e){}}
 maj();setInterval(maj,2000);
 </script></body></html>"""
+
+
+# ── bureau utilisable à distance : noVNC (websockify sur 127.0.0.1:6080) servi sous /bureau/ ──
+PAGE_BUREAU = """<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Bureau</title></head><body style="background:#080a1c;color:#eef0ff;font:15px system-ui">
+<p>Ouverture du bureau…</p><script>
+const p=location.pathname.replace(/\\/bureau\\/?$/,'');
+location.replace(p+'/bureau/vnc.html?autoconnect=1&reconnect=1&resize=scale&show_dot=1&path='+encodeURIComponent((p+'/bureau/websockify').replace(/^\\//,'')));
+</script></body></html>"""
+
+
+def relayer(a, b):
+    try:
+        while True:
+            d = a.recv(65536)
+            if not d:
+                break
+            b.sendall(d)
+    except OSError:
+        pass
+    for x in (a, b):
+        try:
+            x.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
 
 
 class Service(BaseHTTPRequestHandler):
@@ -308,9 +332,40 @@ class Service(BaseHTTPRequestHandler):
         a = self.headers.get("Authorization", "")
         if a.startswith("Bearer "):
             donne = a[7:].strip()
-        elif q is not None:
+        elif q is not None and (q.get("t") or [""])[0]:
             donne = (q.get("t") or [""])[0]
+        else:
+            for morceau in self.headers.get("Cookie", "").split(";"):
+                k, _, v = morceau.strip().partition("=")
+                if k == f"poste_t_{AGENT}":
+                    donne = v
+        
         return bool(donne) and hmac.compare_digest(donne.encode(), JETON.encode())
+
+    def _bureau(self, chemin):
+        """Relaie la requête telle quelle (page noVNC ou WebSocket) vers websockify, en local."""
+        try:
+            s = socket.create_connection(("127.0.0.1", 6080), timeout=10)
+        except OSError:
+            return self._json(503, {"erreur": "bureau pas encore prêt"})
+        ws = self.headers.get("Upgrade", "").lower() == "websocket"
+        lignes = [f"{self.command} {chemin} HTTP/1.1"]
+        for k, v in self.headers.items():
+            if k.lower() in ("cookie", "authorization") or (not ws and k.lower() == "connection"):
+                continue
+            lignes.append(f"{k}: {v}")
+        if not ws:
+            lignes.append("Connection: close")
+        s.sendall(("\r\n".join(lignes) + "\r\n\r\n").encode("latin-1"))
+        s.settimeout(None)
+        self.connection.settimeout(None)
+        t = threading.Thread(target=relayer, args=(s, self.connection), daemon=True)
+        t.start()
+        if ws:
+            relayer(self.connection, s)
+        t.join()
+        self.close_connection = True
+        return None
 
     def do_OPTIONS(self):
         self._entetes(204, "text/plain")
@@ -322,6 +377,14 @@ class Service(BaseHTTPRequestHandler):
             return self._json(200, {"ok": True, "agent": AGENT})
         if not self._jeton_ok(q):
             return self._json(401, {"erreur": "jeton"})
+        if u.path in ("/bureau", "/bureau/"):
+            corps = PAGE_BUREAU.encode()
+            securise = self.headers.get("X-Forwarded-Proto", "") == "https"
+            cookie = f"poste_t_{AGENT}={JETON}; Path=/; HttpOnly; SameSite=Strict" + ("; Secure" if securise else "")
+            return self._entetes(200, "text/html; charset=utf-8", {"Content-Length": str(len(corps)), "Set-Cookie": cookie,
+                                 "Referrer-Policy": "no-referrer"}) or self.wfile.write(corps)
+        if u.path.startswith("/bureau/"):
+            return self._bureau(self.path[len("/bureau"):])
         if u.path == "/view":
             corps = VUE.replace("__NOM__", html.escape(NOM)).encode()
             return self._entetes(200, "text/html; charset=utf-8", {"Content-Length": str(len(corps)), "Referrer-Policy": "no-referrer"}) or self.wfile.write(corps)
