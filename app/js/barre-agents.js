@@ -33,7 +33,7 @@ function construire(){const {eq,autres}=liste(),sig=JSON.stringify([E.agentActif
 /* qui parle : la lueur suit l'agent qui a la parole */
 setInterval(()=>{const id=E.parle?(E.agentActif||'clipia'):'';b.querySelectorAll('.ba').forEach(x=>x.classList.toggle('parle',x.dataset.id===id))},250);
 let appui=null,long=false;
-b.addEventListener('pointerdown',e=>{const x=e.target.closest('.ba');if(!x)return;long=false;clearTimeout(appui);appui=setTimeout(()=>{long=true;if(window.MACHINES&&x.dataset.id!=='clipia')MACHINES.voir(x.dataset.id)},600)});
+b.addEventListener('pointerdown',e=>{const x=e.target.closest('.ba');if(!x)return;long=false;clearTimeout(appui);appui=setTimeout(()=>{long=true;if(window.MACHINES)MACHINES.voir(x.dataset.id)},600)});
 ['pointerup','pointercancel','pointerleave'].forEach(t=>b.addEventListener(t,()=>clearTimeout(appui)));
 b.addEventListener('scroll',()=>clearTimeout(appui),{passive:true});
 b.addEventListener('click',e=>{const x=e.target.closest('.ba');if(!x||long)return;const id=x.dataset.id==='clipia'?'':x.dataset.id;

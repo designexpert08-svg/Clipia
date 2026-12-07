@@ -6,8 +6,8 @@
 if(typeof OUTILS_SYS==='undefined'||OUTILS_SYS.poste)return;
 const cfg=()=>M.lire('postes',{base:'',jetons:{},urls:{},equipe:'',jeton:''});
 const propre=u=>(u||'').trim().replace(/\/+$/,'');
-function urlPoste(id){const c=cfg();if((c.urls||{})[id])return propre(c.urls[id]);if(c.equipe)return propre(c.equipe)+'/'+id;return null}
-const jetonDe=id=>{const c=cfg();return (c.jetons||{})[id]||c.jeton||''};
+function urlPoste(id){if(id==='clipia'){const v=M.lire('cerveau',{});return v.url?propre(v.url)+'/clipia':null}const c=cfg();if((c.urls||{})[id])return propre(c.urls[id]);if(c.equipe)return propre(c.equipe)+'/'+id;return null}
+const jetonDe=id=>{if(id==='clipia')return M.lire('cerveau',{}).jeton||'';const c=cfg();return (c.jetons||{})[id]||c.jeton||''};
 async function appelPoste(id,corps){const u=urlPoste(id),t=jetonDe(id);if(!u||!t)throw new Error('Machine de « '+id+' » non réglée (Agents → 🖥 Machines des agents).');
   const r=await net(u+'/do',{method:'POST',headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(corps),delai:130000});
   if(r.status===401)throw new Error('Jeton refusé par la machine.');if(r.status===503)throw new Error('La machine démarre encore, réessaie dans une minute.');if(!r.ok)throw new Error('Machine injoignable ('+r.status+').');return JSON.parse(r.texte).resultat}
@@ -26,7 +26,7 @@ OUTILS_SYS.poste=async(a,ctx)=>{
 {let maj=false;E.agents.forEach(a=>{if(a.equipe==='startup'&&!a.outils.includes('poste')){a.outils.push('poste');maj=true}});if(maj)sauver()}
 
 /* ── écrans ── */
-const equipe=()=>E.agents.filter(a=>a.equipe==='startup');
+const equipe=()=>[{id:'clipia',nom:'Clipia',role:'Le cerveau : modèles libres, sa voix, OpenClaw'}].concat(E.agents.filter(a=>a.equipe==='startup'));
 function voir(id){const u=urlPoste(id),t=jetonDe(id);if(!u||!t)return reglages();
   const nom=(E.agents.find(a=>a.id===id)||{}).nom||id;
   let v=document.getElementById('posteVue');if(!v){v=document.createElement('div');v.id='posteVue';v.style.cssText='position:fixed;inset:0;z-index:60;background:#080a1c;display:flex;flex-direction:column;padding-top:var(--haut,0)';document.body.appendChild(v)}
@@ -44,12 +44,27 @@ function reglages(){const c=cfg();
   libre(`<h2>⚙ Machines des agents</h2><p class="aide" style="margin-top:0">Sur Railway, ouvre le service des machines : l'adresse est dans <b>Settings → Networking</b>, le jeton dans <b>Deploy Logs</b> (ligne « jeton des machines de l'équipe »).</p>
   <div class="champ"><label>Adresse des machines de l'équipe</label><input type="text" id="mqA" inputmode="url" value="${esc(c.equipe||'')}" placeholder="https://machines-production.up.railway.app"></div>
   <div class="champ"><label>Jeton des machines</label><input type="password" id="mqJ" value="${esc(c.jeton||'')}" autocomplete="off"></div>
-  <button class="btn" id="mqT">Tester</button> <button class="btn p" id="mqS">Enregistrer</button><p class="aide" id="mqM">Le jeton reste dans ce téléphone.</p>`,r=>{
+  <h3 style="margin-top:18px">🧠 Machine de Clipia (le cerveau)</h3><p class="aide" style="margin-top:0">Le service « cerveau » sur Railway : ses modèles libres (Ollama) deviennent un moteur de Clipia et sa voix Qwen devient disponible dans Réglages → Voix.</p>
+  <div class="champ"><label>Adresse de la machine de Clipia</label><input type="text" id="cvA" inputmode="url" value="${esc(CV().url)}" placeholder="https://cerveau-production.up.railway.app"></div>
+  <div class="champ"><label>Jeton de la machine de Clipia</label><input type="password" id="cvJ" value="${esc(CV().jeton)}" autocomplete="off"></div>
+  <button class="btn" id="mqT">Tester</button> <button class="btn p" id="mqS">Enregistrer</button><p class="aide" id="mqM">Les jetons restent dans ce téléphone.</p>`,r=>{
     const lire=()=>{let a=propre(r.querySelector('#mqA').value);if(a&&!/^https?:\/\//.test(a))a='https://'+a;return{a,j:r.querySelector('#mqJ').value.trim()}};
-    r.querySelector('#mqS').onclick=()=>{const {a,j}=lire();const n=cfg();n.equipe=a;n.jeton=j;M.ecrire('postes',n);toast('Machines enregistrées.');liste()};
+    const lireCv=()=>{let a=propre(r.querySelector('#cvA').value);if(a&&!/^https?:\/\//.test(a))a='https://'+a;return{url:a,jeton:r.querySelector('#cvJ').value.trim()}};
+    r.querySelector('#mqS').onclick=()=>{const {a,j}=lire();const n=cfg();n.equipe=a;n.jeton=j;M.ecrire('postes',n);M.ecrire('cerveau',lireCv());majCle();sauver();toast('Machines enregistrées.');liste()};
     r.querySelector('#mqT').onclick=async()=>{const {a}=lire(),m=r.querySelector('#mqM');m.textContent='Je teste…';
-      try{const x=await net(a+'/sante',{delai:20000});const j=JSON.parse(x.texte);m.innerHTML=j.equipe?`<span class="ok">✓ ${j.equipe.length} machines : ${esc(j.equipe.join(', '))}</span>`:'<span class="ok">✓ Machine d\'un seul agent ('+esc(j.agent||'')+')</span>'}catch(e){m.innerHTML='<span class="ko">Serveur injoignable : vérifie l\'adresse (et qu\'il est démarré).</span>'}}})}
-window.MACHINES={liste,voir,reglages,urlPoste};
+      let h='';if(a){try{const x=await net(a+'/sante',{delai:20000});const j=JSON.parse(x.texte);h+=j.equipe?`<span class="ok">✓ ${j.equipe.length} machines : ${esc(j.equipe.join(', '))}</span>`:'<span class="ok">✓ Machine d\'un seul agent ('+esc(j.agent||'')+')</span>'}catch(e){h+='<span class="ko">Machines des agents injoignables : vérifie l\'adresse (et qu\'elles sont démarrées).</span>'}}
+      const cv=lireCv();if(cv.url){h+='<br>';try{const x=await net(cv.url+'/ollama/api/tags',{headers:{Authorization:'Bearer '+cv.jeton},delai:20000});
+        if(x.status===401)h+='<span class="ko">Machine de Clipia : jeton refusé.</span>';else{const j=JSON.parse(x.texte),n=(j.models||[]).map(y=>y.name);h+=`<span class="ok">✓ Machine de Clipia : ${n.length?'modèles '+esc(n.join(', ')):'aucun modèle encore (téléchargement en cours)'}</span>`}
+        const v=await net(cv.url+'/voix/',{headers:{Authorization:'Bearer '+cv.jeton},delai:20000});try{const e=JSON.parse(v.texte);h+='<br>'+(e.pret?'<span class="ok">✓ Sa voix Qwen est prête</span>':'<span class="aide">Sa voix : '+esc(e.etape||'…')+'</span>')}catch(er){}}
+      catch(e){h+='<span class="ko">Machine de Clipia injoignable.</span>'}}
+      m.innerHTML=h||'Remplis au moins une adresse.'}})}
+/* ── machine de Clipia (le cerveau) : modèles libres (Ollama) et sa voix, sur ton serveur ── */
+const CV=()=>{const c=M.lire('cerveau',{});return{url:propre(c.url),jeton:c.jeton||''}};
+MOTEURS.cerveau={nom:'Cerveau Clipia (ta machine)',court:'🧠 Cerveau',get base(){return CV().url+'/ollama/v1'},lien:'',ph:'jeton de la machine',defaut:'qwen3:4b',
+  desc:'Les modèles libres installés sur la machine de Clipia (Ollama) : gratuits et privés. Réglage dans Agents → 🖥 Machines.',etapes:['Ouvre Agents → 🖥 Machines → ⚙ Régler.','Remplis la partie « Machine de Clipia ».']};
+if(!ORDRE_SECOURS.includes('cerveau'))ORDRE_SECOURS.push('cerveau');
+const majCle=()=>{const c=CV();if(c.url&&c.jeton)E.cles.cerveau=c.jeton;else delete E.cles.cerveau};majCle();
+window.MACHINES={liste,voir,reglages,urlPoste,cerveau:CV};
 /* bouton dans l'onglet Agents */
 if(typeof majAgents==='function'){const _m=majAgents;majAgents=function(){_m.apply(this,arguments);const p=document.getElementById('pAgents');if(!p||p.querySelector('#mqBtn'))return;
   const b=document.createElement('button');b.className='btn';b.id='mqBtn';b.style.margin='0 0 12px 6px';b.textContent='🖥 Machines';b.onclick=liste;const e=p.querySelector('#tcBtn')||p.querySelector('#eqBtn');if(e)e.after(b);else p.prepend(b)}}

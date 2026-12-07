@@ -11,6 +11,7 @@ fi
 export POSTE_JETON
 echo "[poste] jeton des machines de l'équipe : $POSTE_JETON"
 LISTE="$POSTES"
+[ -z "$LISTE" ] && [ -n "$CERVEAU" ] && LISTE="clipia:Clipia"
 [ "$LISTE" = "equipe" ] || [ "$LISTE" = "1" ] && LISTE="leo:Léo,filou:Filou,hulotte:Hulotte,bricole:Bricole,pixel:Pixel,plume:Plume,caramel:Caramel,zen:Zen"
 i=0; ROUTES=""
 for e in $(echo "$LISTE" | tr ',' ' '); do
@@ -24,4 +25,5 @@ for e in $(echo "$LISTE" | tr ',' ' '); do
   sleep "${POSTE_PAUSE:-3}"     # démarrages échelonnés : moins de pic de mémoire
 done
 export POSTE_ROUTES="${ROUTES#,}"
+if [ -n "$CERVEAU" ]; then . /opt/poste/cerveau.sh; export POSTE_SERVICES="ollama=11434,voix=8090"; fi
 exec python3 /opt/poste/routeur.py
