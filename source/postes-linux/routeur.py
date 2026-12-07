@@ -86,6 +86,8 @@ class Routeur(BaseHTTPRequestHandler):
                 continue
             if service and k.lower() in ("authorization", "cookie"):
                 continue
+            if service and k.lower() == "host":     # Ollama refuse tout nom d'hôte autre que local (protection DNS)
+                v = f"127.0.0.1:{port}"
             lignes.append(f"{k}: {v}")
         lignes.append(f"X-Forwarded-Prefix: /{agent}")
         if not ws:
