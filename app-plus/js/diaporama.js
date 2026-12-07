@@ -217,7 +217,7 @@ function lancer(){if(ouvert||document.getElementById('diapo'))return;ouvert=true
   const clavier=ev=>{if(ev.key==='ArrowRight')aller(cible+1);else if(ev.key==='ArrowLeft')aller(cible-1);else if(ev.key==='Escape')fermer()};addEventListener('keydown',clavier);
   aller(0);
 }
-window.Diaporama={ouvrir:lancer};
+window.Diaporama={ouvrir:lancer,aVenir:()=>{try{return doitMontrer()}catch(e){return false}}};
 
 /* ── quand le montrer : après l'intro, au premier lancement, avant l'installation ── */
 function doitMontrer(){const q=location.search;if(/[?&]diapo=0/.test(q))return false;if(/[?&]diapo=1/.test(q))return true;

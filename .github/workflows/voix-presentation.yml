@@ -1,6 +1,7 @@
 # Enregistre toute la présentation de Clipia (intro, diaporama, guide d'installation) avec une voix
 # humaine naturelle : Qwen3-TTS, modèles ouverts (Apache 2.0) qui tournent ici même, sans clé ni abonnement.
-# Se relance tout seul quand la liste des phrases (app/sons/voix/phrases.json) change.
+# À lancer à la main (onglet Actions) : chaque enregistrement crée une voix nouvelle, on ne le relance donc
+# jamais tout seul à une fusion.
 name: Voix de la présentation
 on:
   workflow_dispatch:
@@ -11,8 +12,6 @@ on:
       seules:
         description: "Seulement ces phrases (ids séparés par des virgules, vide = toutes)"
         default: ""
-  push:
-    paths: ['app/sons/voix/phrases.json']
 permissions:
   contents: write
 concurrency:
@@ -30,7 +29,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox >/dev/null
           pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          pip install -q -U qwen-tts soundfile
+          pip install -q -U qwen-tts soundfile librosa
       - name: Enregistrer les phrases
         env:
           DESCRIPTION: ${{ inputs.description }}
