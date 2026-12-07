@@ -103,6 +103,7 @@ jobs:
           curl -fsS -H 'Authorization: Bearer essai-cv' http://127.0.0.1:8300/ollama/v1/models
           # derrière un vrai nom de domaine (comme sur AWS) : Ollama doit répondre aussi
           curl -fsS -H 'Host: 1-2-3-4.sslip.io' -H 'Origin: https://designexpert08-svg.github.io' -H 'Authorization: Bearer essai-cv' http://127.0.0.1:8300/ollama/api/tags
+          for i in $(seq 1 60); do curl -fs -H 'Host: 1-2-3-4.sslip.io' -H 'Authorization: Bearer essai-cv' http://127.0.0.1:8300/voix/ && break; sleep 3; done   # la voix charge torch au démarrage
           curl -fsS -H 'Host: 1-2-3-4.sslip.io' -H 'Authorization: Bearer essai-cv' http://127.0.0.1:8300/voix/
           docker exec cerveau python3 -c "import qwen_tts, torch; print('qwen-tts', torch.__version__)"
           docker exec cerveau sh -c 'command -v openclaw && openclaw --version || echo "openclaw absent"'
