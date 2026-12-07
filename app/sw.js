@@ -2,7 +2,7 @@
    Role : rendre l'application disponible hors ligne et accelerer son ouverture.
    Les appels aux modeles IA ne sont JAMAIS mis en cache. */
 
-const VERSION = 'clipia-11.4.0-mobile';
+const VERSION = 'clipia-11.5.0-mobile';
 const CACHE = `${VERSION}-coquille`;
 
 const COQUILLE = [
@@ -33,6 +33,7 @@ const COQUILLE = [
   './js/fenetres.js',
   './js/moteurs-plus.js',
   './js/moteur-embarque.js',
+  './js/cerveaux.js',
   './vendor/wllama/wllama.min.js',
   './js/chat-ui.js',
   './js/chat-pc.js',
