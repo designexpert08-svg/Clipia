@@ -7,6 +7,8 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { DATA_DIR } from '../lib/env.js';
 import { store } from '../lib/store.js';
+import * as postes from '../noyau/postes.js';
+import * as bac from '../lib/bac-a-sable.js';
 // Verrou : les agents de projet n'ont pas accès à internet (réglage « agents.internet »).
 const COMMANDE_RESEAU = /\b(curl|wget|ssh|scp|sftp|ftp|nc|ncat|telnet|rsync|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|bitsadmin|certutil)\b|\bgit\s+(clone|pull|push|fetch|remote)\b|\b(npm|pnpm|yarn)\s+(i|install|add|publish|update|ci)\b|\bnpx\b|\bpip3?\s+(install|download)\b|https?:\/\/|http\.server|\b(ngrok|cloudflared|localtunnel|tailscale|serve)\b/i;
 
@@ -34,9 +36,9 @@ export class AgentError extends Error {}
 /** Résout un chemin en garantissant qu'il reste dans le projet. */
 function dans(projet, rel = '.') {
   const base = path.resolve(PROJETS_DIR, projet);
-  if (!base.startsWith(PROJETS_DIR)) throw new AgentError('Nom de projet invalide.');
+  if (!base.startsWith(PROJETS_DIR + path.sep)) throw new AgentError('Nom de projet invalide.');
   const cible = path.resolve(base, rel);
-  if (!cible.startsWith(base)) throw new AgentError(`Chemin hors du projet : ${rel}`);
+  if (cible !== base && !cible.startsWith(base + path.sep)) throw new AgentError(`Chemin hors du projet : ${rel}`);
   return cible;
 }
 
@@ -136,6 +138,11 @@ export const OUTILS = {
       if (store.setting('agents.internet') !== true && COMMANDE_RESEAU.test(commande)) throw new AgentError('Accès internet coupé pour les agents (verrou de sécurité Clipia) : commande refusée.');
       if (!BINAIRES.has(parts[0])) throw new AgentError(`Commande refusée : « ${parts[0] } ». Autorisées : ${[...BINAIRES].join(', ')}`);
       const cwd = dans(ctx.projet);
+      // Machine dédiée à l'agent (conteneur isolé, sans internet) quand elle est configurée.
+      if (bac.actif(ctx.agent || 'developpeur')) {
+        const r = await bac.executerDansBac(ctx.agent || 'developpeur', { argv: parts, dossier: path.relative(PROJETS_DIR, cwd), delaiMs: 120000 });
+        return `(code ${r.code}, machine de l'agent)\n${String(r.sortie || '').slice(-4000) || '(aucune sortie)'}`;
+      }
       return new Promise((resolve) => {
         const ps = spawn(parts[0], parts.slice(1), { cwd, timeout: 120000 });
         let out = '';
@@ -144,6 +151,32 @@ export const OUTILS = {
         ps.on('error', e => resolve(`Échec : ${e.message}`));
         ps.on('close', c => resolve(`(code ${c})\n${out.slice(-4000) || '(aucune sortie)'}`));
       });
+    }
+  },
+  contacter_personne: {
+    description: "Écrit à la personne dans ta discussion dédiée (et par WhatsApp si whatsapp=true et configuré). Paramètres : message, whatsapp (facultatif). Pour une question bloquante, un résultat important ou une demande d'accord.",
+    async run({ message, whatsapp }, ctx) {
+      if (!message) throw new AgentError('Message vide.');
+      await postes.contacterPersonne(ctx.agent || 'developpeur', String(message), { whatsapp: whatsapp === true || whatsapp === 'true' });
+      return 'Message envoyé à la personne. Ses réponses arriveront comme NOUVELLES INSTRUCTIONS.';
+    }
+  },
+  fichiers_recus: {
+    description: "Liste les fichiers que la personne t'a envoyés. Aucun paramètre.",
+    async run(_, ctx) {
+      const l = postes.listerFichiers(ctx.agent || 'developpeur');
+      return l.length ? l.map(f => `${f.fichier} (${f.octets} octets)`).join('\n') : '(aucun fichier reçu)';
+    }
+  },
+  copier_fichier_recu: {
+    description: "Copie un fichier reçu dans le projet pour pouvoir le lire ou l'utiliser. Paramètres : fichier (nom donné par fichiers_recus), chemin (destination dans le projet).",
+    async run({ fichier, chemin }, ctx) {
+      const src = postes.cheminFichier(ctx.agent || 'developpeur', fichier);
+      if (!src) throw new AgentError(`Fichier reçu introuvable : ${fichier}`);
+      const dest = dans(ctx.projet, chemin || path.basename(src).replace(/^[a-z0-9]+-/, ''));
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(src, dest);
+      return `Copié dans le projet : ${path.relative(dans(ctx.projet), dest)}`;
     }
   },
   terminer: {

@@ -47,6 +47,7 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { store } from '../lib/store.js';
 import { ROOT, DATA_DIR } from '../lib/env.js';
+import * as bac from '../lib/bac-a-sable.js';
 
 const WIN = process.platform === 'win32';
 const MAISON = os.homedir();
@@ -281,7 +282,11 @@ export const OUTILS_MACHINE = {
       if (!fs.existsSync(cwd)) throw new MachineError(`Dossier introuvable : ${dossier}`);
 
       const t0 = Date.now();
-      const r = await new Promise((resolve) => {
+      // Sur un serveur (AWS), chaque agent exécute dans SA machine : ctx.agent la désigne.
+      const agentBac = ctx.agent && bac.actif(ctx.agent) ? ctx.agent : (bac.actif('agents') ? 'agents' : '');
+      const r = agentBac ? await bac.executerDansBac(agentBac, { commande, dossier: dossier ? String(dossier).replace(/^.*?\/projets\/?/, '') : '.', delaiMs: Number(ctx.plafondMs) || 180000 })
+        .then(x => ({ code: x.code, signal: x.signal, out: x.sortie, taille: String(x.sortie || '').length }))
+        .catch(e => ({ code: -1, out: e.message, taille: 0 })) : await new Promise((resolve) => {
         const ps = spawn(commande, {
           cwd, shell: WIN ? true : '/bin/sh', windowsHide: true,
           timeout: Number(ctx.plafondMs) || 180000,

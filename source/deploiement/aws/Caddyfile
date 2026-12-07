@@ -1,5 +1,13 @@
 # Le nom de domaine vient de .env (CLIPIA_DOMAINE), ex. 13-37-42-1.sslip.io
 {$CLIPIA_DOMAINE} {
+	# Machine Linux de chaque agent : https://<domaine>/postes/<agent>/view?t=<jeton>
+	@poste path_regexp poste ^/postes/(clipia|leo|filou|hulotte|mimi|bricole|pixel|turbo|plume|caramel|pompon|zen)(/.*)$
+	handle @poste {
+		rewrite * {re.poste.2}?{query}
+		reverse_proxy poste-{re.poste.1}:8100 {
+			flush_interval -1
+		}
+	}
 	encode gzip
 	reverse_proxy clipia:8787 {
 		# Le flux en direct du tableau de bord ne doit pas être mis en mémoire tampon

@@ -19,6 +19,7 @@ import { converser, sansReflexion } from './boucle.js';
 import { chatWithFallback } from '../providers/gateway.js';
 import * as archive from './archive.js';
 import { chaine } from './demarrage.js';
+import * as postes from './postes.js';
 
 export const MAX_ETAPES = 8;
 export const MAX_ESSAIS = 2;
@@ -103,17 +104,19 @@ export async function lancer({ objectif, workflowId = null, projet = 'studio', c
     ev({ type: 'plan', comprehension: plan.comprehension, criteres: plan.criteres || [], etapes: plan.etapes });
 
     /* 3-5. EXÉCUTER, VÉRIFIER, CORRIGER, REPLANIFIER */
-    let replans = 0;
+    let replans = 0, enDirect = '';
     for (let i = 0; i < plan.etapes.length; i++) {
       if (ctl.signal.aborted) { maj({ statut: 'interrompu' }); return { runId: run.id, statut: 'interrompu', bilan }; }
       const et = plan.etapes[i];
       let consigne = et.consigne, valide = null, dernier = null;
       for (let essai = 1; essai <= MAX_ESSAIS; essai++) {
         ev({ type: 'etape', index: i, total: plan.etapes.length, titre: et.titre, essai });
-        const contexte = bilan.length ? 'Étapes déjà faites :\n' + bilan.map(b => `- ${b.titre} : ${b.ok ? 'OK' : 'non réussie'} — ${b.resume.slice(0, 200)}`).join('\n') + '\n\n' : '';
+        const nouv = postes.instructionsPourContexte('autonome');
+        if (nouv) { enDirect += (enDirect ? '\n' : '') + nouv; ev({ type: 'message', texte: 'Instructions en direct prises en compte.' }); }
+        const contexte = (enDirect ? enDirect + '\n\n' : '') + (bilan.length ? 'Étapes déjà faites :\n' + bilan.map(b => `- ${b.titre} : ${b.ok ? 'OK' : 'non réussie'} — ${b.resume.slice(0, 200)}`).join('\n') + '\n\n' : '');
         const r = await converser({
           message: `${contexte}Objectif global : ${plan.comprehension}\nÉtape ${i + 1}/${plan.etapes.length} — ${et.titre}\n${consigne}\nRésultat attendu : ${et.attendu || 'concret et vérifiable'}\nTermine avec un résumé court de ce que tu as réellement obtenu.`,
-          historique: [], projet, atelier: true, sansAccord: !accords?.accorder, maxEtapes: 10,
+          historique: [], projet, atelier: true, sansAccord: !accords?.accorder, maxEtapes: 10, ctxOutils: { agent: 'autonome' },
           chaineModeles: modeles.length ? modeles : undefined, appeler, signal: ctl.signal
         }, e => ev({ ...e, etape: i }));
         if (r.attente) { maj({ statut: 'en_attente', attente: r.attente }); ev({ type: 'attente', attente: r.attente }); return { runId: run.id, statut: 'en_attente', attente: r.attente, bilan }; }

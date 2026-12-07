@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070b16">
+<title>Clipia · Agent</title>
+<style>
+  :root { --fond:#070b16; --carte:#0f1528; --bord:#1d2642; --texte:#e8ecff; --doux:#8d97bd; --violet:#7c5cff; --vert:#4fe0b0; --rouge:#ff6b81; --jaune:#ffd166; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--fond); color:var(--texte); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; display:flex; flex-direction:column; }
+  header { position:sticky; top:0; z-index:2; background:rgba(7,11,22,.94); backdrop-filter:blur(8px); padding:12px 14px 10px; border-bottom:1px solid var(--bord); padding-top:calc(12px + env(safe-area-inset-top)); }
+  .ligne1 { display:flex; align-items:center; gap:10px; }
+  a.retour { color:var(--doux); text-decoration:none; font-size:20px; line-height:1; padding:2px 6px 2px 0; }
+  h1 { font-size:18px; margin:0; flex:1; display:flex; align-items:center; gap:9px; }
+  .point { width:11px; height:11px; border-radius:50%; background:#3a4365; flex:none; }
+  .travaille .point { background:var(--vert); animation:pouls 1.4s infinite; }
+  .erreur .point { background:var(--rouge); }
+  @keyframes pouls { 0% { box-shadow:0 0 0 0 rgba(79,224,176,.6); } 70% { box-shadow:0 0 0 9px rgba(79,224,176,0); } 100% { box-shadow:0 0 0 0 rgba(79,224,176,0); } }
+  .etat { font-size:12px; padding:3px 9px; border-radius:99px; background:var(--bord); color:var(--doux); }
+  .etat.ok { background:rgba(79,224,176,.15); color:var(--vert); }
+  .etat.ko { background:rgba(255,107,129,.15); color:var(--rouge); }
+  .role { color:var(--doux); font-size:12px; margin-top:4px; }
+  .maintenant { margin-top:8px; font-size:13px; background:var(--carte); border:1px solid var(--bord); border-radius:10px; padding:8px 10px; }
+  .onglets { display:flex; gap:6px; margin-top:10px; }
+  .onglets button { flex:1; background:var(--carte); border:1px solid var(--bord); color:var(--doux); border-radius:10px; padding:8px; font-size:13px; }
+  .onglets button.on { border-color:var(--violet); color:var(--texte); }
+  main { flex:1; overflow:auto; padding:10px 12px 16px; max-width:900px; width:100%; margin:0 auto; }
+  section[hidden] { display:none; }
+  .fil { list-style:none; margin:0; padding:0; }
+  .fil li { display:grid; grid-template-columns:auto 1fr; gap:3px 10px; padding:9px 4px; border-bottom:1px solid var(--bord); }
+  .fil li.nouveau { animation:flash 1.2s ease-out; }
+  @keyframes flash { from { background:rgba(124,92,255,.25); } to { background:transparent; } }
+  .badge { font-size:11px; padding:2px 7px; border-radius:6px; background:var(--bord); color:var(--doux); align-self:start; white-space:nowrap; }
+  .badge.debut { background:rgba(124,92,255,.2); color:#c9b8ff; } .badge.fin { background:rgba(79,224,176,.15); color:var(--vert); }
+  .badge.erreur { background:rgba(255,107,129,.18); color:var(--rouge); } .badge.outil { background:rgba(255,209,102,.15); color:var(--jaune); }
+  .meta { color:var(--doux); font-size:12px; } .texte { grid-column:2; word-break:break-word; }
+  .bulles { display:flex; flex-direction:column; gap:8px; }
+  .bulle { max-width:85%; padding:9px 12px; border-radius:14px; background:var(--carte); border:1px solid var(--bord); white-space:pre-wrap; word-break:break-word; }
+  .bulle.personne { align-self:flex-end; background:rgba(124,92,255,.18); border-color:rgba(124,92,255,.4); }
+  .bulle .qui { display:block; font-size:11px; color:var(--doux); margin-bottom:3px; }
+  .bulle a { color:#c9b8ff; }
+  .fichiers { list-style:none; margin:0; padding:0; }
+  .fichiers li { display:flex; justify-content:space-between; gap:10px; padding:10px 4px; border-bottom:1px solid var(--bord); }
+  .fichiers a { color:#c9b8ff; word-break:break-all; }
+  .vide { color:var(--doux); text-align:center; padding:26px 10px; }
+  footer { border-top:1px solid var(--bord); background:var(--fond); padding:8px 10px calc(8px + env(safe-area-inset-bottom)); }
+  .saisie { display:flex; gap:8px; align-items:flex-end; max-width:900px; margin:0 auto; }
+  textarea { flex:1; resize:none; min-height:44px; max-height:140px; background:var(--carte); color:var(--texte); border:1px solid var(--bord); border-radius:12px; padding:11px 12px; font:inherit; }
+  .btn { background:var(--carte); border:1px solid var(--bord); color:var(--texte); border-radius:12px; min-width:44px; height:44px; font-size:18px; }
+  .btn.p { background:var(--violet); border-color:var(--violet); }
+  .joints { max-width:900px; margin:0 auto 6px; display:flex; flex-wrap:wrap; gap:6px; font-size:12px; color:var(--doux); }
+  .joints span { background:var(--carte); border:1px solid var(--bord); border-radius:8px; padding:3px 8px; }
+  .aide { max-width:900px; margin:4px auto 0; font-size:11.5px; color:var(--doux); }
+</style>
+</head>
+<body>
+<header id="tete">
+  <div class="ligne1"><a class="retour" href="/agents" aria-label="Tous les agents">‹</a><h1><span class="point"></span><span id="nom">Agent</span></h1><span id="etat" class="etat">connexion…</span></div>
+  <div class="role" id="role"></div>
+  <div class="maintenant" id="maintenant">Au repos.</div>
+  <div class="onglets"><button data-o="travail" class="on">Travail en direct</button><button data-o="chat">Discussion</button><button data-o="fichiers">Fichiers</button></div>
+</header>
+<main>
+  <section id="o-travail"><ul class="fil" id="fil"></ul><div class="vide" id="videFil">Rien pour l'instant : dès que cet agent travaille, chaque étape s'affiche ici.</div></section>
+  <section id="o-chat" hidden><div class="bulles" id="bulles"></div><div class="vide" id="videChat">Écris à cet agent : s'il travaille, ton message devient une instruction qu'il lit à sa prochaine étape ; sinon il te répond.</div></section>
+  <section id="o-fichiers" hidden><ul class="fichiers" id="fichiers"></ul><div class="vide" id="videFichiers">Aucun fichier envoyé à cet agent. Le trombone en bas permet d'en envoyer, de tout type.</div></section>
+</main>
+<footer>
+  <div class="joints" id="joints"></div>
+  <div class="saisie">
+    <input type="file" id="choix" multiple hidden>
+    <button class="btn" id="joindre" title="Envoyer des fichiers" aria-label="Envoyer des fichiers">📎</button>
+    <textarea id="texte" rows="1" placeholder="Instruction ou message pour cet agent…"></textarea>
+    <button class="btn p" id="envoyer" aria-label="Envoyer">➤</button>
+  </div>
+  <div class="aide" id="aide"></div>
+</footer>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  const heure = t => new Date(t).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+  const taille = o => o > 1048576 ? (o / 1048576).toFixed(1) + ' Mo' : Math.max(1, Math.round(o / 1024)) + ' Ko';
+  const LIB = { debut:'début', etape:'étape', outil:'outil', resultat:'résultat', info:'info', fin:'fin', erreur:'erreur' };
+  const agent = location.pathname.split('/').filter(Boolean)[1];
+  const api = (s = '') => `/api/postes/${encodeURIComponent(agent)}${s}`;
+  let joints = [], vus = new Set();
+
+  document.querySelectorAll('.onglets button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('.onglets button').forEach(x => x.classList.toggle('on', x === b));
+    for (const o of ['travail', 'chat', 'fichiers']) $('#o-' + o).hidden = o !== b.dataset.o;
+    if (b.dataset.o === 'fichiers') chargerFichiers();
+    if (b.dataset.o === 'chat') bas();
+  });
+  const bas = () => { const m = document.querySelector('main'); m.scrollTop = m.scrollHeight; };
+
+  function etat(e) {
+    if (!e) return;
+    $('#tete').className = e.statut || '';
+    $('#maintenant').textContent = (e.statut === 'travaille' ? '▶ ' : '') + (e.maintenant || 'Au repos.');
+  }
+  function ligne(e, neuf) {
+    return `<li class="${neuf ? 'nouveau' : ''}"><span class="badge ${esc(e.type)}">${esc(LIB[e.type] || e.type)}</span><span class="meta">${esc(heure(e.t))}${e.titre ? ' · ' + esc(e.titre) : ''}</span><span class="texte">${esc(e.texte)}</span></li>`;
+  }
+  function bulle(m) {
+    if (vus.has(m.id)) return; vus.add(m.id);
+    const f = (m.fichiers || []).map(x => `<br>📎 <a href="${api('/fichiers/' + encodeURIComponent(x.fichier))}">${esc(x.nom)}</a> <span class="qui" style="display:inline">${esc(taille(x.octets || 0))}</span>`).join('');
+    const qui = m.de === 'personne' ? 'Toi' : $('#nom').textContent;
+    $('#bulles').insertAdjacentHTML('beforeend', `<div class="bulle ${m.de === 'personne' ? 'personne' : ''}"><span class="qui">${esc(qui)} · ${esc(heure(m.t))}${m.canal === 'whatsapp' ? ' · WhatsApp' : ''}</span>${esc(m.texte)}${f}</div>`);
+    $('#videChat').hidden = true;
+  }
+  async function chargerFichiers() {
+    const l = await (await fetch(api('/fichiers'))).json();
+    $('#fichiers').innerHTML = l.map(f => `<li><a href="${api('/fichiers/' + encodeURIComponent(f.fichier))}">${esc(f.nom)}</a><span class="meta">${esc(taille(f.octets))}</span></li>`).join('');
+    $('#videFichiers').hidden = l.length > 0;
+  }
+
+  async function charger() {
+    const r = await fetch(api());
+    if (!r.ok) { $('#nom').textContent = 'Agent introuvable'; return false; }
+    const d = await r.json();
+    $('#nom').textContent = d.agent.nom; document.title = 'Clipia · ' + d.agent.nom;
+    $('#role').textContent = d.agent.role;
+    $('#aide').textContent = d.whatsapp.numero
+      ? `WhatsApp : écris « @${agent} ton message » au numéro Clipia pour parler à cet agent ; il peut aussi t'écrire (${d.whatsapp.numero}).`
+      : 'WhatsApp n\'est pas encore relié : ajoute ton numéro dans les réglages des agents pour que cet agent puisse t\'écrire.';
+    etat(d.etat);
+    $('#fil').innerHTML = d.evenements.slice().reverse().map(e => ligne(e, false)).join('');
+    $('#videFil').hidden = d.evenements.length > 0;
+    d.messages.forEach(bulle);
+    return true;
+  }
+
+  function connecter() {
+    const es = new EventSource(api('/flux'));
+    es.onopen = () => { $('#etat').textContent = 'en direct'; $('#etat').className = 'etat ok'; };
+    es.onerror = () => { $('#etat').textContent = 'reconnexion…'; $('#etat').className = 'etat ko'; };
+    es.onmessage = m => {
+      let d; try { d = JSON.parse(m.data); } catch { return; }
+      if (d.type === 'evenement') { $('#fil').insertAdjacentHTML('afterbegin', ligne(d.evenement, true)); $('#videFil').hidden = true; etat(d.etat); }
+      if (d.type === 'message') { bulle(d.message); if (!$('#o-chat').hidden) bas(); }
+    };
+  }
+
+  $('#joindre').onclick = () => $('#choix').click();
+  $('#choix').onchange = async () => {
+    for (const f of $('#choix').files) {
+      const r = await fetch(api('/fichiers?nom=' + encodeURIComponent(f.name)), { method: 'POST', headers: { 'content-type': f.type || 'application/octet-stream' }, body: f });
+      const j = await r.json();
+      if (!r.ok) { alert(j.erreur || 'Envoi impossible.'); continue; }
+      joints.push(j);
+    }
+    $('#choix').value = '';
+    $('#joints').innerHTML = joints.map(j => `<span>📎 ${esc(j.nom)} (${esc(taille(j.octets))})</span>`).join('');
+  };
+  async function envoyer() {
+    const texte = $('#texte').value.trim();
+    if (!texte && !joints.length) return;
+    $('#envoyer').disabled = true;
+    try {
+      const r = await fetch(api('/messages'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ texte: texte || 'Voici des fichiers.', fichiers: joints }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.erreur || 'Envoi impossible.');
+      bulle(j); bas();
+      $('#texte').value = ''; joints = []; $('#joints').innerHTML = '';
+    } catch (e) { alert(e.message); }
+    $('#envoyer').disabled = false;
+  }
+  $('#envoyer').onclick = envoyer;
+  $('#texte').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); envoyer(); } });
+  $('#texte').addEventListener('input', e => { e.target.style.height = 'auto'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; });
+
+  charger().then(ok => ok && connecter());
+})();
+</script>
+</body>
+</html>

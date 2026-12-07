@@ -128,7 +128,7 @@ async function demarrer(id) {
       }
       res = await converser({
         message: `MISSION EN ARRIÈRE-PLAN (tu travailles seule, la personne continue de te parler ailleurs) :\n${t.mission}\n\nAvance étape par étape avec tes outils, explique en une phrase ce que tu fais à chaque étape importante, vérifie tes résultats, et termine par un résumé court de ce qui est réellement fait (fichiers, liens).`,
-        historique: [], projet: t.projet, atelier: true, maxEtapes: 30, signal: ctl.signal
+        historique: [], projet: t.projet, atelier: true, maxEtapes: 30, signal: ctl.signal, ctxOutils: { agent: 'travaux' }
       }, e => surEvenement(id, e));
       if (res.attente) return mettreEnAttente(id, res.attente);
       if (res.interrompu || ctl.signal.aborted) return terminer(id, 'arrete', res.texte || '');
@@ -180,7 +180,7 @@ export async function reprendre(id, accord) {
   actifs.get(id).promesse = (async () => {
     try {
       const res = await converser({
-        message: 'Continue la mission en cours : ' + t.mission, historique: [], projet: t.projet, atelier: true, maxEtapes: 30, signal: ctl.signal,
+        message: 'Continue la mission en cours : ' + t.mission, historique: [], projet: t.projet, atelier: true, maxEtapes: 30, signal: ctl.signal, ctxOutils: { agent: 'travaux' },
         reprise: { outil: att.outil, parametres: att.parametres, accord }
       }, e => surEvenement(id, e));
       if (res.attente) return mettreEnAttente(id, res.attente);

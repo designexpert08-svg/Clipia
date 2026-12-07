@@ -43,6 +43,14 @@ export function loadEnv() {
     if (!sec.jwtSecret) { sec.jwtSecret = crypto.randomBytes(48).toString('hex'); changed = true; }
     process.env.CLIPIA_JWT_SECRET = sec.jwtSecret;
   }
+  // Adresse publique donnée par Railway, si PUBLIC_URL n'est pas réglée
+  if (!process.env.PUBLIC_URL && process.env.RAILWAY_PUBLIC_DOMAIN) process.env.PUBLIC_URL = 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN;
+  // Code d'accès du mode réseau : s'il n'est pas fourni, il est créé une fois (16 chiffres) et gardé dans les données
+  // (utile sur Railway ou tout hébergeur : il ne change pas à chaque redémarrage).
+  if (!process.env.CLIPIA_CODE && !['127.0.0.1', 'localhost', '::1'].includes(process.env.HOST || '127.0.0.1')) {
+    if (!sec.codeAcces) { sec.codeAcces = Array.from(crypto.randomBytes(16), (o) => String(o % 10)).join(''); changed = true; }
+    process.env.CLIPIA_CODE = sec.codeAcces;
+  }
   if (changed) fs.writeFileSync(secFile, JSON.stringify(sec, null, 2), { mode: 0o600 });
   return process.env;
 }
