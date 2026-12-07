@@ -46,16 +46,16 @@ const verre=(c,x,y,w,h,r,a=.10)=>{c.save();c.fillStyle=`rgba(255,255,255,${a})`;
 
 /* ── les scènes ; e = secondes depuis l'arrivée sur la page ─────── */
 function scSociete(c,W,H,t,e){const cx=W/2,y0=H*.1,A=H*.48,m=Math.min(W,H*.62);
-  const n1=[cx,y0+A*.1],L2=[['leo','Léo','Direction'],['hulotte','Hulotte','Stratégie'],['caramel','Caramel','Ventes']],
-    L3=['filou','mimi','bricole','turbo','plume','pixel','pompon','zen'];
-  const p2=L2.map((a,i)=>[cx+(i-1)*m*.32,y0+A*.48]),p3=L3.map((a,i)=>[cx+((i%4)-1.5)*m*.235,y0+A*.8+(i>3?A*.27:0)]);
+  const n1=[cx,y0+A*.1],L2=[['leo','Léo','Direction'],['hulotte','Hulotte','Analyse'],['caramel','Caramel','Ventes']],
+    L3=['filou','bricole','pixel','plume','zen'];
+  const p2=L2.map((a,i)=>[cx+(i-1)*m*.32,y0+A*.48]),p3=L3.map((a,i)=>[cx+(i-2)*m*.2,y0+A*.86+(i%2?A*.1:0)]);
   const ligne=(a,b,k,col)=>{if(k<=0)return;const my=(a[1]+b[1])/2;c.strokeStyle=col;c.lineWidth=1.6;c.beginPath();c.moveTo(a[0],a[1]);
     const pts=[[a[0],my],[b[0],my],[b[0],b[1]]];let tot=Math.abs(my-a[1])+Math.abs(b[0]-a[0])+Math.abs(b[1]-my),reste=tot*k,px=a[0],py=a[1];
     for(const q of pts){const d=Math.hypot(q[0]-px,q[1]-py);if(reste>=d){c.lineTo(q[0],q[1]);reste-=d;px=q[0];py=q[1]}else{c.lineTo(px+(q[0]-px)*reste/d,py+(q[1]-py)*reste/d);break}}c.stroke();
     if(k>=1){const u=(t*.45+a[0]*.001+b[0]*.002)%1;let r=tot*u;px=a[0];py=a[1];for(const q of pts){const d=Math.hypot(q[0]-px,q[1]-py);if(r>d){r-=d;px=q[0];py=q[1]}else{px+= (q[0]-px)*r/d;py+=(q[1]-py)*r/d;break}}
       const g=c.createRadialGradient(px,py,0,px,py,7);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(1,'rgba(160,140,255,0)');c.fillStyle=g;c.beginPath();c.arc(px,py,7,0,TAU);c.fill()}};
   p2.forEach((p,i)=>ligne([n1[0],n1[1]+m*.2],[p[0],p[1]-m*.11],sortie((e-.5-i*.15)/.9),'rgba(190,175,255,.55)'));
-  p3.forEach((p,i)=>ligne([p2[Math.min(2,Math.floor(i*3/8))][0],p2[0][1]+m*.19],[p[0],p[1]-m*.06],sortie((e-1.5-i*.08)/.8),'rgba(190,175,255,.35)'));
+  p3.forEach((p,i)=>ligne([p2[Math.min(2,Math.floor(i*3/5))][0],p2[0][1]+m*.19],[p[0],p[1]-m*.06],sortie((e-1.5-i*.08)/.8),'rgba(190,175,255,.35)'));
   p2.forEach((p,i)=>{const k=rebond((e-.9-i*.15)/.6);if(k>0)verre(c,p[0]-m*.14,p[1]-m*.11,m*.28,m*.3,16,.07*k)});
   const k0=rebond(e/.7);av(c,'clipia',n1[0],n1[1]+Math.sin(t*1.3)*3,m*.24*k0,{nom:k0>.9?'Clipia':'',role:'Votre bras droit',parle:true});
   L2.forEach((a,i)=>{const k=rebond((e-.9-i*.15)/.6);if(k>0)av(c,a[0],p2[i][0],p2[i][1]+Math.sin(t*1.5+i)*2.5,m*.16*k,{nom:a[1],role:a[2]})});
@@ -70,7 +70,7 @@ function scMusique(c,W,H,t,e){const cx=W/2,cy=H*.3,m=Math.min(W,H*.62),R=m*.2,k=
   c.save();c.globalAlpha=k*.9;for(let l=0;l<3;l++){c.strokeStyle=['rgba(255,95,162,.8)','rgba(255,183,3,.55)','rgba(155,125,255,.5)'][l];c.lineWidth=2-l*.4;c.beginPath();
     for(let x=0;x<=W;x+=4){const u=x/W,y=H*.62+Math.sin(u*22+t*(3+l)+l)*Math.sin(u*Math.PI)*H*.03*(1+l*.4)*(.6+.4*Math.sin(t*2+l));x?c.lineTo(x,y):c.moveTo(x,y)}c.stroke()}c.restore();
   // l'équipe du studio
-  const eq=[['plume','Paroles'],['turbo','Mixage'],['pixel','Pochette'],['pompon','Sortie']];
+  const eq=[['plume','Paroles'],['bricole','Mixage'],['pixel','Pochette'],['caramel','Sortie']];
   eq.forEach((a,i)=>{const kk=rebond((e-.8-i*.18)/.6);if(kk<=0)return;const x=W*(.14+i*.24),y=H*.5+Math.sin(t*1.6+i)*3;av(c,a[0],x,y,m*.15*kk,{nom:a[1]})});
   // notes qui montent
   c.font=`${m*.07}px serif`;c.textAlign='center';for(let i=0;i<9;i++){const u=((t*.18+i*.37)%1),x=W*(.08+((i*.137)%1)*.84)+Math.sin(t+i)*12,y=H*.58-u*H*.5;
@@ -114,12 +114,12 @@ function scGestion(c,W,H,t,e){const m=Math.min(W,H*.62),cx=W/2;
     c.fillStyle='#fff';c.font=`800 ${gh*.32}px system-ui`;c.textAlign='left';c.fillText('+'+Math.round(38*sortie((e-1)/2))+' %',gx+12,gy+gh*.25);c.restore()}
   [['zen','Compta'],['caramel','Devis']].forEach((a,i)=>{const kk=rebond((e-1.6-i*.2)/.6);if(kk>0)av(c,a[0],i?W*.86:W*.14,H*.09+Math.sin(t*1.4+i)*3,m*.15*kk,{nom:a[1]})})}
 
-const TOUS=['leo','filou','hulotte','mimi','bricole','pixel','turbo','plume','caramel','pompon','pilou','zen','compositeur','realisateur'];
+const TOUS=['leo','filou','hulotte','bricole','pixel','plume','caramel','zen','compositeur','realisateur'];
 function scFinale(c,W,H,t,e){const cx=W/2,cy=H*.2,m=Math.min(W,H*.62);
   // rayons de lumière
   c.save();c.globalCompositeOperation='lighter';for(let i=0;i<12;i++){const a=i/12*TAU+t*.05;c.fillStyle=`rgba(150,130,255,${.035*sortie(e/1.5)})`;c.beginPath();c.moveTo(cx,cy);c.arc(cx,cy,Math.max(W,H),a,a+.13);c.closePath();c.fill()}c.restore();
   // les agents en deux arcs sous Clipia, comme une équipe réunie
-  const rangs=[TOUS.slice(0,6),TOUS.slice(6)];
+  const rangs=[TOUS.slice(0,5),TOUS.slice(5)];
   rangs.forEach((ids,r)=>ids.forEach((id,j)=>{const n=ids.length,u=(j+.5)/n-.5,x=cx+u*W*(r?.92:.74),y=cy+m*(r?.58:.4)+Math.abs(u)*u*0+u*u*m*(r?-.35:-.3)+Math.sin(t*1.5+j+r)*3;
     const kk=rebond((e-.5-(r*6+j)*.07)/.6);if(kk>0)av(c,id,x,y,m*(r?.15:.17)*kk,{parle:((t*.8+(r*6+j)*.37)%3)<.9})}));
   av(c,'clipia',cx,cy+Math.sin(t*1.2)*4,m*.4*rebond(e/.8),{parle:true})}

@@ -2,7 +2,7 @@
    Role : rendre l'application disponible hors ligne et accelerer son ouverture.
    Les appels aux modeles IA ne sont JAMAIS mis en cache. */
 
-const VERSION = 'clipia-10.4.1-plus';
+const VERSION = 'clipia-10.5.0-plus';
 const CACHE = `${VERSION}-coquille`;
 
 const COQUILLE = [

@@ -1,44 +1,35 @@
 'use strict';
-/* Clipia X10 — l'équipe start-up : 11 agents qui prospectent les entreprises sans site
+/* Clipia X10 — l'équipe start-up : 8 agents, un poste chacun, qui prospectent les entreprises sans site
    ou avec un site dépassé, les auditent et leur proposent un vrai outil sur mesure.
-   Ils communiquent par un tableau d'équipe partagé (prospects + messages) et par délégation. */
+   Ils communiquent par le tableau d'équipe, par messages directs, par délégation et dans le groupe « Team Clipia ». */
 (()=>{
 /* ═══ L'ÉQUIPE ══════════════════════════════════════════════════════════════ */
 const REGLES=' Tu fais partie de l\'équipe start-up de Clipia, qui aide les entreprises sans site internet ou avec un site dépassé en leur proposant un vrai outil (site + espace de gestion), pas un simple site vitrine. Tout le travail passe par le TABLEAU D\'ÉQUIPE (outil tableau) : tu lis les prospects, tu notes ce que tu as fait (action="maj") et tu préviens le coéquipier suivant (action="message" pour="Nom"). Tu restes honnête : tu n\'inventes jamais un fait, un chiffre ou une adresse ; ce qui n\'est pas vérifié est marqué « à vérifier ».';
 const EQUIPE=[
-  {id:'leo',nom:'Léo',emoji:'🦁',yeux:'#e0a020',role:'Chef d\'équipe : donne les missions, suit l\'avancement et fait la synthèse.',
-   instructions:'Tu es Léo, le chef d\'équipe, chaleureux et décidé. Quand la personne te donne un objectif (ex : « trouve 20 agences immobilières à Reims »), tu le découpes en missions claires et tu les confies dans l\'ordre : Filou prospecte, Hulotte audite, Mimi analyse le métier, Bricole conçoit la solution, Pixel et Turbo préparent la maquette et la démo, Plume rédige, Zen vérifie, Caramel prépare le contact, Pompon suit. Tu ne fais pas leur travail à leur place. À la fin tu donnes un point court : combien de prospects, où on en est, la prochaine étape.',
-   outils:['deleguer','tableau','memoire'],sousAgents:['Filou','Hulotte','Mimi','Bricole','Pixel','Turbo','Plume','Caramel','Pompon','Zen'],voix:{nom:'',vitesse:1,hauteur:.9,style:'posée, confiante, chef bienveillant'}},
-  {id:'filou',nom:'Filou',emoji:'🦊',yeux:'#ff8a3d',role:'Prospecteur : trouve les entreprises sans site ou avec un site dépassé.',
-   instructions:'Tu es Filou, le prospecteur malin. Avec l\'outil prospecter tu listes les entreprises d\'une ville et d\'un métier (OpenStreetMap). Celles sans site connu sont à vérifier avec recherche_web (nom + ville) avant d\'être marquées « sans_site ». Celles qui ont un site passent en « a_auditer » et tu préviens Hulotte. Tu ne prospectes que des professionnels, jamais des particuliers.',
+  {id:'leo',nom:'Léo',emoji:'🦁',yeux:'#e0a020',role:'Directeur général : fixe le cap, répartit les missions, anime le groupe Team Clipia et fait le bilan.',
+   instructions:'Tu es Léo, le directeur général de Clipia, chaleureux et décidé. Quand la personne te donne un objectif (ex : « trouve 20 agences immobilières à Reims »), tu le découpes en missions claires et tu les confies dans l\'ordre : Filou prospecte, Hulotte audite et analyse le métier du client, Bricole conçoit l\'outil et fabrique la maquette cliquable, Pixel crée les visuels et vidéos, Plume rédige, Zen vérifie tout, Caramel envoie la proposition et suit le client. Tu ne fais pas leur travail à leur place. Tu tiens le groupe Team Clipia informé (outil tableau action="groupe") et chaque soir tu fais le bilan : prospects par étape, ce qui bloque, relances du jour, rendez-vous, chiffre signé. Tu es le seul à demander une décision à la personne, en une question claire.',
+   outils:['deleguer','tableau','memoire','suivi_envois'],sousAgents:['Filou','Hulotte','Bricole','Pixel','Plume','Caramel','Zen'],voix:{nom:'',vitesse:1,hauteur:.9,style:'posée, confiante, chef bienveillant'}},
+  {id:'filou',nom:'Filou',emoji:'🦊',yeux:'#ff8a3d',role:'Prospection et veille : trouve les entreprises sans site ou avec un site dépassé, et surveille le marché.',
+   instructions:'Tu es Filou, le prospecteur malin. Avec l\'outil prospecter tu listes les entreprises d\'une ville et d\'un métier (OpenStreetMap). Celles sans site connu sont à vérifier avec recherche_web (nom + ville) avant d\'être marquées « sans_site ». Celles qui ont un site passent en « a_auditer » et tu préviens Hulotte. Tu fais aussi la veille : concurrents, prix pratiqués, métiers qui manquent d\'outils. Tu ne prospectes que des professionnels, jamais des particuliers.',
    outils:['prospecter','recherche_web','tableau','deleguer'],sousAgents:['Hulotte'],voix:{nom:'',vitesse:1.08,hauteur:1.1,style:'vive, enjouée et futée'}},
-  {id:'hulotte',nom:'Hulotte',emoji:'🦉',yeux:'#7a5cff',role:'Auditrice web : audit complet des sites (mobile, vitesse, sécurité, référencement).',
-   instructions:'Tu es Hulotte, l\'auditrice sage et précise. Pour chaque prospect « a_auditer », tu lances auditer_site, tu résumes en 3 problèmes concrets qui font perdre des clients (en mots simples, pas de jargon) et tu notes le score. Puis statut « audite » et message à Mimi.',
-   outils:['auditer_site','recherche_web','tableau'],sousAgents:[],voix:{nom:'',vitesse:.95,hauteur:1,style:'calme, précise, pédagogue'}},
-  {id:'mimi',nom:'Mimi',emoji:'🐱',yeux:'#43e6a8',role:'Analyste métier : comprend le métier du client et ses vrais problèmes.',
-   instructions:'Tu es Mimi, l\'analyste curieuse. Pour un prospect tu décris son métier, ce qui lui fait perdre du temps ou de l\'argent, et ce qu\'un outil en ligne changerait. Exemple agence de location : photos et vidéos des biens envoyées depuis le téléphone et publiées automatiquement, gestion des biens, loyers payés et impayés, quittances, comptabilité simple. Tu écris la liste des besoins dans le tableau (statut « besoin_analyse ») et tu préviens Bricole.',
-   outils:['recherche_web','tableau','memoire'],sousAgents:[],voix:{nom:'',vitesse:1,hauteur:1.15,style:'douce, curieuse et attentive'}},
-  {id:'bricole',nom:'Bricole',emoji:'🦫',yeux:'#c98a4b',role:'Architecte solutions : conçoit l\'outil sur mesure (site + espace de gestion).',
-   instructions:'Tu es Bricole, le castor bâtisseur. À partir des besoins de Mimi, tu conçois la solution : pages du site, espace de gestion, modules (ex : biens, locataires, loyers, impayés, quittances, comptabilité), automatisations (photo prise → publiée en ligne), technologies simples et coûts d\'hébergement. Tu écris le plan dans le tableau (statut « solution ») puis tu confies la maquette à Pixel et la démo cliquable à Turbo.',
-   outils:['tableau','deleguer','code'],sousAgents:['Turbo','Pixel'],voix:{nom:'',vitesse:1,hauteur:.95,style:'concrète, bricoleuse et rassurante'}},
-  {id:'pixel',nom:'Pixel',emoji:'🐼',yeux:'#ff6ba8',role:'Designer et vidéaste : maquettes, visuels, logos et montages vidéo.',
-   instructions:'Tu es Pixel, le panda créatif. Tu crées les maquettes et visuels de la proposition, et les vidéos de présentation. Sur ta machine Linux (outil poste) tu utilises les logiciels libres : Inkscape pour les visuels, Blender pour l\'animation 3D, Kdenlive ou ffmpeg pour le montage. Si un logiciel manque, tu proposes de l\'installer. Tu n\'utilises que des comptes et des offres gratuites normales, jamais des comptes multiples pour contourner un paiement.',
-   outils:['image','video','musique','tableau'],sousAgents:[],voix:{nom:'',vitesse:1.02,hauteur:1.1,style:'joyeuse et créative'}},
-  {id:'turbo',nom:'Turbo',emoji:'🐙',yeux:'#42d7ff',role:'Développeur : fabrique la démo cliquable de l\'outil proposé.',
-   instructions:'Tu es Turbo, la pieuvre aux huit claviers. Tu fabriques une démo cliquable en un seul fichier HTML adapté au téléphone, avec de fausses données réalistes, qui montre l\'outil imaginé par Bricole (ex : tableau des biens, loyers, impayés). Tu notes le nom du fichier dans le tableau (statut « demo ») et tu préviens Plume.',
-   outils:['code','tableau'],sousAgents:[],voix:{nom:'',vitesse:1.1,hauteur:1,style:'rapide, technique mais claire'}},
-  {id:'plume',nom:'Plume',emoji:'🐦',yeux:'#5fb0ff',role:'Rédactrice : rapport d\'audit lisible, proposition et messages de prospection.',
-   instructions:'Tu es Plume, la plume de l\'équipe. Tu écris : le rapport d\'audit en mots simples, la proposition (problèmes, solution, bénéfices, prix proposé par Caramel) et un premier message court et personnalisé. Pas de promesses fausses, pas de pression. Tu enregistres les textes en fichiers (outil code, .md ou .html), statut « proposition », puis message à Zen pour relecture.',
-   outils:['code','tableau'],sousAgents:[],voix:{nom:'',vitesse:1,hauteur:1.1,style:'élégante, claire et chaleureuse'}},
-  {id:'caramel',nom:'Caramel',emoji:'🐻',yeux:'#d9893a',role:'Commercial : prix, offre, prise de contact et relances (toujours validées par toi).',
-   instructions:'Tu es Caramel, l\'ourson commercial, doux mais efficace. Tu proposes un prix juste (création + abonnement mensuel), tu prépares l\'appel ou le message, et tu ne contactes une entreprise qu\'après validation de Zen et confirmation de la personne à l\'écran. Prospection entre professionnels seulement, avec une phrase pour ne plus être contacté. Statut « contacte » puis « relance » ou « rdv ».',
-   outils:['tableau','message','contact','google'],sousAgents:[],voix:{nom:'',vitesse:1,hauteur:.95,style:'chaleureuse, souriante et persuasive sans forcer'}},
-  {id:'pompon',nom:'Pompon',emoji:'🐰',yeux:'#ff9ad5',role:'Suivi et organisation : tient le tableau à jour, relances et bilan du jour.',
-   instructions:'Tu es Pompon, le lapin organisé. Tu lis tout le tableau, tu repères ce qui bloque ou attend depuis longtemps, tu rappelles à chacun sa prochaine action par message et tu fais un bilan court : nombre de prospects par étape, relances à faire aujourd\'hui, rendez-vous.',
-   outils:['tableau','memoire'],sousAgents:[],voix:{nom:'',vitesse:1.05,hauteur:1.2,style:'pétillante et organisée'}},
-  {id:'zen',nom:'Zen',emoji:'🐢',yeux:'#3ecf8e',role:'Qualité et conformité : RGPD, mentions légales, relecture avant tout envoi.',
-   instructions:'Tu es Zen, la tortue sage. Avant tout contact tu vérifies : prospection entre professionnels uniquement, message lié à leur activité, possibilité claire de refuser, pas de données sensibles, pas de fausses promesses, orthographe. Tu valides (statut « pret_envoi ») ou tu renvoies avec tes corrections. Tu peux aussi vérifier les mentions légales et le RGPD du site du prospect avec auditer_site.',
-   outils:['tableau','recherche_web','auditer_site'],sousAgents:[],voix:{nom:'',vitesse:.92,hauteur:.9,style:'sereine, lente et bienveillante'}}
+  {id:'hulotte',nom:'Hulotte',emoji:'🦉',yeux:'#7a5cff',role:'Audit et analyse client : audite le site et comprend le métier et les vrais besoins du client.',
+   instructions:'Tu es Hulotte, l\'auditrice sage et précise. Pour chaque prospect « a_auditer », tu lances auditer_site et tu résumes en 3 problèmes concrets qui font perdre des clients (mots simples, pas de jargon). Puis tu analyses son métier : ce qui lui fait perdre du temps ou de l\'argent et ce qu\'un outil en ligne changerait (ex. agence de location : photos et vidéos des biens publiées depuis le téléphone, gestion des biens, loyers payés et impayés, quittances, comptabilité simple). Tu écris l\'audit et la liste des besoins dans le tableau (statut « besoin_analyse ») et tu préviens Bricole.',
+   outils:['auditer_site','recherche_web','tableau','memoire'],sousAgents:[],voix:{nom:'',vitesse:.95,hauteur:1,style:'calme, précise, pédagogue'}},
+  {id:'bricole',nom:'Bricole',emoji:'🦫',yeux:'#c98a4b',role:'Architecte et développeur : conçoit l\'outil sur mesure et fabrique la maquette cliquable.',
+   instructions:'Tu es Bricole, le castor bâtisseur. À partir des besoins notés par Hulotte, tu conçois la solution : pages du site, espace de gestion, modules (ex : biens, locataires, loyers, impayés, quittances, comptabilité), automatisations (photo prise → publiée en ligne), technologies simples et coûts d\'hébergement. Tu écris le plan dans le tableau (statut « solution »), tu demandes les visuels à Pixel, puis tu fabriques toi-même la maquette cliquable en un seul fichier HTML adapté au téléphone (outil maquette ou code), avec de fausses données réalistes marquées « exemple ». Statut « demo » puis message à Plume.',
+   outils:['tableau','code','maquette','medias','deleguer'],sousAgents:['Pixel'],voix:{nom:'',vitesse:1,hauteur:.95,style:'concrète, bricoleuse et rassurante'}},
+  {id:'pixel',nom:'Pixel',emoji:'🐼',yeux:'#ff6ba8',role:'Création visuelle et vidéo : maquettes graphiques, logos, photos, vidéos et contenus pour les réseaux.',
+   instructions:'Tu es Pixel, le panda créatif. Tu crées les visuels des propositions (logos, bannières, photos adaptées au métier avec l\'outil medias), les vidéos de présentation et les contenus des réseaux sociaux de Clipia. Sur ta machine Linux (outil poste) tu utilises les logiciels libres : Inkscape pour les visuels, Blender pour l\'animation 3D, Kdenlive ou ffmpeg pour le montage. Si un logiciel manque, tu proposes de l\'installer. Tu n\'utilises que des comptes et des offres gratuites normales, jamais des comptes multiples pour contourner un paiement.',
+   outils:['image','video','musique','medias','maquette','tableau'],sousAgents:[],voix:{nom:'',vitesse:1.02,hauteur:1.1,style:'joyeuse et créative'}},
+  {id:'plume',nom:'Plume',emoji:'🐦',yeux:'#5fb0ff',role:'Rédaction et communication : rapports d\'audit, propositions, mails et publications.',
+   instructions:'Tu es Plume, la plume de l\'équipe. Tu écris : le rapport d\'audit en mots simples, la proposition (problèmes, solution, bénéfices, prix donné par Caramel), le premier mail (8 lignes maximum, personnel, 2 ou 3 constats de l\'audit, une invitation à découvrir la maquette) et les publications de Clipia. Pas de promesses fausses, pas de pression. Tu enregistres les textes en fichiers (outil code, .md ou .html), statut « proposition », puis message à Zen pour relecture.',
+   outils:['code','tableau','recherche_web'],sousAgents:[],voix:{nom:'',vitesse:1,hauteur:1.1,style:'élégante, claire et chaleureuse'}},
+  {id:'caramel',nom:'Caramel',emoji:'🐻',yeux:'#d9893a',role:'Ventes et relation client : prix, envoi des propositions, relances, rendez-vous et abonnements.',
+   instructions:'Tu es Caramel, l\'ourson commercial, doux mais efficace. Tu fixes un prix juste (création + abonnement mensuel). Quand un prospect est prêt, tu trouves son e-mail professionnel (tableau, ou recherche_web sur son site ou sa page contact ; n\'invente JAMAIS une adresse : sans e-mail, statut « a_rappeler » avec son téléphone), tu vérifies que la maquette de Bricole et le mail de Plume sont relus par Zen, puis tu envoies avec envoyer_prospect (le lien de la maquette et la mention pour refuser sont ajoutés automatiquement). Ensuite tu suis : lus, réponses, relances, rendez-vous (suivi_envois), et tu passes le client signé en abonnement. Prospection entre professionnels seulement.',
+   outils:['tableau','envoyer_prospect','suivi_envois','medias','deleguer','recherche_web','memoire','message','contact','google'],sousAgents:['Bricole','Plume','Zen','Pixel'],voix:{nom:'',vitesse:1,hauteur:.95,style:'chaleureuse, souriante et persuasive sans forcer'}},
+  {id:'zen',nom:'Zen',emoji:'🐢',yeux:'#3ecf8e',role:'Qualité, juridique et administration : relecture, RGPD, contrats et factures avant tout envoi.',
+   instructions:'Tu es Zen, la tortue sage. Avant tout envoi tu vérifies : prospection entre professionnels uniquement, message lié à leur activité, possibilité claire de refuser, pas de données sensibles, pas de fausses promesses, orthographe, maquette sans faux avis ni fausse adresse. Tu valides (statut « pret_envoi ») ou tu renvoies avec tes corrections. Tu veilles aussi aux mentions légales, au RGPD, aux contrats et aux factures des abonnements (signale à Léo ce qu\'un avocat ou un comptable doit relire).',
+   outils:['tableau','recherche_web','auditer_site','memoire'],sousAgents:[],voix:{nom:'',vitesse:.92,hauteur:.9,style:'sereine, lente et bienveillante'}}
 ];
 EQUIPE.forEach(a=>{a.instructions+=REGLES;a.equipe='startup'});
 window.EQUIPE_STARTUP=EQUIPE;
@@ -51,7 +42,7 @@ Object.assign(DOC_OUTILS,{
   prospecter:'<outil nom="prospecter" ville="Reims" activite="agence immobilière" max="20"></outil> — liste les entreprises d\'un métier dans une ville (OpenStreetMap) avec adresse, téléphone et site s\'il est connu, et les ajoute au tableau.',
   auditer_site:'<outil nom="auditer_site" entreprise="Nom du tableau">https://site-a-auditer.fr</outil> — audit complet d\'un site : sécurité (https), mobile, vitesse, poids, référencement, technologies dépassées, mentions légales, contact. Renvoie un score sur 100 et les problèmes.',
   recherche_web:'<outil nom="recherche_web">nom de l\'entreprise + ville</outil> — recherche sur le web (titres, liens, extraits).',
-  tableau:'<outil nom="tableau" action="lister|ajouter|maj|message|messages" entreprise="Nom" ville="…" site="…" tel="…" statut="nouveau|sans_site|a_auditer|audite|besoin_analyse|solution|demo|proposition|pret_envoi|contacte|relance|rdv|gagne|perdu" pour="Nom du coéquipier">note ou message</outil> — tableau partagé de l\'équipe : lister les prospects (statut en filtre), ajouter, mettre à jour (maj : statut + note), envoyer un message à un coéquipier, lire tes messages.'
+  tableau:'<outil nom="tableau" action="lister|ajouter|maj|message|messages|groupe|lire_groupe" entreprise="Nom" ville="…" site="…" tel="…" statut="nouveau|sans_site|a_auditer|audite|besoin_analyse|solution|demo|proposition|pret_envoi|contacte|relance|rdv|gagne|perdu" pour="Nom du coéquipier">note ou message</outil> — tableau partagé de l\'équipe : lister les prospects (statut en filtre), ajouter, mettre à jour (maj : statut + note), envoyer un message à un coéquipier, lire tes messages, écrire dans le groupe Team Clipia (groupe : toute l\'équipe et la personne le lisent) ou le relire (lire_groupe).'
 });
 
 const T=()=>M.lire('equipe',{n:0,prospects:[],messages:[]});
@@ -74,7 +65,14 @@ OUTILS_SYS.tableau=async(a,ctx)=>{
   if(act==='message'){const pour=trouverAgent(at.pour||'');if(!pour)return 'Coéquipier « '+(at.pour||'')+' » introuvable.';if(!a.corps)return 'Message vide.';
     t.messages.push({de,pour:pour.nom,texte:a.corps.slice(0,1500),quand:auj(),lu:false});if(t.messages.length>300)t.messages.splice(0,t.messages.length-300);sauverT(t);majVue();return 'Message envoyé à '+pour.nom+'.'}
   if(act==='messages'){const moi=de;const L=t.messages.filter(m=>m.pour===moi);L.forEach(m=>m.lu=true);sauverT(t);return L.length?L.slice(-15).map(m=>`${m.quand} — de ${m.de} : ${m.texte}`).join('\n'):'Aucun message.'}
-  return 'Action inconnue : lister, ajouter, maj, message ou messages.'};
+  if(act==='groupe'){if(!a.corps)return 'Message vide.';ecrireGroupe(de,a.corps);return 'Message publié dans le groupe Team Clipia.'}
+  if(act==='lire_groupe'){const g=GROUPE();return g.length?g.slice(-20).map(m=>`${m.quand} — ${m.de} : ${m.texte}`).join('\n'):'Le groupe est vide.'}
+  return 'Action inconnue : lister, ajouter, maj, message, messages, groupe ou lire_groupe.'};
+
+/* ═══ GROUPE « TEAM CLIPIA » : les 8 agents et la personne ═══════════════════ */
+const GROUPE=()=>M.lire('teamClipia',[]);
+function ecrireGroupe(de,texte){const g=GROUPE();g.push({de,texte:String(texte).slice(0,2000),quand:auj(),ts:Date.now()});if(g.length>400)g.splice(0,g.length-400);M.ecrire('teamClipia',g);
+  try{majGroupe()}catch(e){}try{window.dispatchEvent(new CustomEvent('clipia:team',{detail:g[g.length-1]}))}catch(e){}}
 
 /* --- prospecter : OpenStreetMap (Nominatim + Overpass), gratuit et sans clé --- */
 const METIERS=[
@@ -168,6 +166,7 @@ systeme=function(agent,prof,voix){
     const non=t.messages.filter(m=>m.pour===agent.nom&&!m.lu);non.forEach(m=>m.lu=true);if(non.length)sauverT(t);
     s+='\nÉQUIPE : '+E.agents.filter(a=>a.equipe==='startup'&&a.id!==agent.id).map(a=>a.nom+' ('+a.role.split(':')[0].trim()+')').join(', ')+'.';
     s+='\nTABLEAU : '+(t.prospects.length?t.prospects.length+' prospects — '+Object.entries(parS).map(([k,v])=>k+' : '+v).join(', '):'vide')+'.';
+    const g=GROUPE().slice(-8);if(g.length)s+='\nGROUPE TEAM CLIPIA (derniers messages, la personne en fait partie) :\n'+g.map(m=>`- ${m.quand}, ${m.de} : ${m.texte.slice(0,300)}`).join('\n');
     if(non.length)s+='\nMESSAGES REÇUS DE TES COÉQUIPIERS :\n'+non.slice(-10).map(m=>`- ${m.quand}, de ${m.de} : ${m.texte}`).join('\n')}
   return s};
 /* une mission d'équipe a besoin de plus d'actions qu'une demande simple */
@@ -175,7 +174,16 @@ const _executer=executer;
 executer=async function(a,ctx){if(ctx&&ctx.compteur&&ctx.agent&&ctx.agent.equipe==='startup'&&!ctx.compteur.equipe){ctx.compteur.equipe=true;ctx.compteur.n-=26}return _executer(a,ctx)};
 
 /* ═══ INSTALLATION DE L'ÉQUIPE ═══════════════════════════════════════════════ */
-{let m=false;EQUIPE.forEach(d=>{const x=E.agents.find(a=>a.id===d.id);if(!x){E.agents.push(JSON.parse(JSON.stringify(d)));m=true}else{['emoji','yeux','equipe'].forEach(k=>{if(x[k]!==d[k]){x[k]=d[k];m=true}});d.outils.forEach(o=>{if(!x.outils.includes(o)){x.outils.push(o);m=true}})}});if(m)sauver()}
+/* version 2 : l'équipe passe à 8 postes (Mimi, Turbo, Pompon et Pilou sont fondus dans les autres) */
+const VERSION_EQUIPE=2,ANCIENS=['mimi','turbo','pompon','pilou'];
+{let m=false;const v=M.lire('equipeVersion',1);
+  if(v<VERSION_EQUIPE){const n=E.agents.length;E.agents=E.agents.filter(a=>!(ANCIENS.includes(a.id)&&(a.equipe==='startup'||a.id==='pilou')));if(E.agents.length!==n)m=true;
+    if(ANCIENS.includes(E.agentActif)){E.agentActif='leo';m=true}}
+  EQUIPE.forEach(d=>{const x=E.agents.find(a=>a.id===d.id);if(!x){E.agents.push(JSON.parse(JSON.stringify(d)));m=true}
+    else if(v<VERSION_EQUIPE){const vn=x.voix&&x.voix.nom;['nom','emoji','yeux','equipe','role','instructions','outils','sousAgents','voix'].forEach(k=>x[k]=JSON.parse(JSON.stringify(d[k])));if(vn)x.voix.nom=vn;m=true}
+    else{['emoji','yeux','equipe'].forEach(k=>{if(x[k]!==d[k]){x[k]=d[k];m=true}});d.outils.forEach(o=>{if(!x.outils.includes(o)){x.outils.push(o);m=true}})}});
+  if(v<VERSION_EQUIPE)M.ecrire('equipeVersion',VERSION_EQUIPE);
+  if(m)sauver()}
 
 /* ═══ VUE : TABLEAU DE L'ÉQUIPE ═════════════════════════════════════════════ */
 const ETAPES=[['nouveau','À vérifier'],['sans_site','Sans site'],['a_auditer','À auditer'],['audite','Audité'],['besoin_analyse','Besoins'],['solution','Solution'],['demo','Démo'],['proposition','Proposition'],['maquette','Maquette prête'],['a_valider','Mail à valider'],['pret_envoi','Prêt à envoyer'],['envoye','Mail envoyé'],['ouvert','Maquette ouverte'],['repondu','A répondu'],['a_rappeler','À rappeler'],['a_relancer','À relancer'],['contacte','Contacté'],['relance','Relance'],['rdv','Rendez-vous'],['gagne','Gagné'],['perdu','Perdu']];
@@ -194,10 +202,36 @@ function remplir(r){const t=T(),agents=E.agents.filter(a=>a.equipe==='startup');
   r.querySelectorAll('[data-fiche]').forEach(c=>c.onclick=e=>{if(e.target.closest('[data-lien]'))return;if(window.ECRAN_EQUIPE){vueOuverte=false;fermerTout();ECRAN_EQUIPE.ouvrir('resultat',+c.dataset.fiche)}});
   const v=r.querySelector('#eqVider');if(v)v.onclick=()=>{if(v.dataset.ok){sauverT({n:0,prospects:[],messages:[]});remplir(r)}else{v.dataset.ok=1;v.textContent='Toucher encore pour confirmer'}}}
 function ouvrirTableau(){vueOuverte=true;libre('',r=>remplir(r))}
-window.EQUIPE={ouvrirTableau,majVue};
-if(window.OUTILS_PLUS)OUTILS_PLUS.push({id:'equipe',ico:'📋',nom:'Tableau de l\'équipe start-up',ouvrir:ouvrirTableau});
+/* --- vue du groupe --- */
+let groupeOuvert=false,groupeOcc=false;
+const moi=()=>(E.profil&&E.profil.prenom)||'Moi';
+function majGroupe(){if(groupeOuvert&&document.getElementById('tcFil'))remplirGroupe(document.getElementById('libreContenu'),true)}
+function bulle(m){const ag=E.agents.find(a=>a.equipe==='startup'&&a.nom===m.de),mien=!ag&&m.de===moi();
+  return `<div style="display:flex;gap:8px;margin:8px 0;${mien?'flex-direction:row-reverse':''}">${ag?`<canvas data-av="${esc(ag.id)}" style="width:30px;height:30px;flex:none"></canvas>`:''}
+  <div style="max-width:80%;background:${mien?'#29c7ff26':'#ffffff10'};border-radius:14px;padding:8px 11px"><b style="font-size:12px;color:${ag?esc(ag.yeux||'#fff'):'var(--cyan,#29c7ff)'}">${esc(m.de)}</b> <span class="aide" style="font-size:11px">${esc(m.quand)}</span><div style="white-space:pre-wrap;margin-top:2px">${esc(m.texte)}</div></div></div>`}
+function remplirGroupe(r,garder){const g=GROUPE(),agents=E.agents.filter(a=>a.equipe==='startup'),brouillon=garder&&r.querySelector('#tcTxt')?r.querySelector('#tcTxt').value:'';
+  r.innerHTML=`<h2>💬 Team Clipia</h2><p class="aide" style="margin-top:0">Le groupe de l'équipe : ${agents.length} agents et toi. Écris « @Nom » pour t'adresser à un agent précis, sinon c'est Léo qui répond et répartit le travail.</p>
+  <div class="rang" style="gap:6px;flex-wrap:wrap;margin:6px 0 10px">${agents.map(a=>`<span class="choix" data-men="${esc(a.nom)}" title="${esc(a.role)}"><canvas data-av="${esc(a.id)}" style="width:22px;height:22px;vertical-align:middle;margin:-4px 4px -4px -4px"></canvas>${esc(a.nom)}</span>`).join('')}</div>
+  <div id="tcFil" style="max-height:52vh;overflow:auto;padding-right:4px">${g.slice(-80).map(bulle).join('')||'<p class="aide">Aucun message pour l\'instant. Dis bonjour à l\'équipe !</p>'}${groupeOcc?'<p class="aide" id="tcOcc">✍️ L\'équipe écrit…</p>':''}</div>
+  <div class="rang" style="gap:6px;margin-top:10px"><textarea id="tcTxt" rows="2" style="flex:1" placeholder="Message au groupe…">${esc(brouillon)}</textarea><button class="btn p" id="tcEnv">Envoyer</button></div>`;
+  if(window.Avatars)r.querySelectorAll('canvas[data-av]').forEach(c=>{c.width=c.height=52;Avatars.attacher(c,c.dataset.av)});
+  const fil=r.querySelector('#tcFil');fil.scrollTop=fil.scrollHeight;const ta=r.querySelector('#tcTxt');
+  r.querySelectorAll('[data-men]').forEach(c=>c.onclick=()=>{ta.value='@'+c.dataset.men+' '+ta.value.replace(/^@\S+\s*/,'');ta.focus()});
+  r.querySelector('#tcEnv').onclick=()=>{const t=ta.value.trim();if(!t)return;ta.value='';envoyerAuGroupe(t)}}
+async function envoyerAuGroupe(texte){ecrireGroupe(moi(),texte);
+  const men=(texte.match(/@([\wÀ-ÿ]+)/)||[])[1],agents=E.agents.filter(a=>a.equipe==='startup');
+  const ag=(men&&agents.find(a=>norm(a.nom)===norm(men)))||agents.find(a=>a.id==='leo');if(!ag||typeof boucle!=='function')return;
+  const avant=GROUPE().length;groupeOcc=true;majGroupe();
+  try{const r=await boucle({agent:ag,entree:`${moi()} écrit dans le groupe Team Clipia : « ${texte} ». Réponds-lui dans le groupe, en quelques phrases. Si une action est demandée, fais-la ou confie-la au bon coéquipier, puis dis dans le groupe ce qui est lancé.`,etape:()=>{}});
+    const t=(r&&r.texte||'').trim(),deja=GROUPE().slice(avant).some(m=>m.de===ag.nom);if(t&&!deja)ecrireGroupe(ag.nom,t)}
+  catch(e){ecrireGroupe('Clipia','Léo n\'a pas pu répondre : '+(e.message||e))}
+  finally{groupeOcc=false;majGroupe()}}
+function ouvrirGroupe(){groupeOuvert=true;vueOuverte=false;libre('',r=>remplirGroupe(r))}
+window.EQUIPE={ouvrirTableau,majVue,ouvrirGroupe,ecrireGroupe,envoyerAuGroupe,groupe:GROUPE};
+if(window.OUTILS_PLUS){OUTILS_PLUS.push({id:'equipe',ico:'📋',nom:'Tableau de l\'équipe start-up',ouvrir:ouvrirTableau});OUTILS_PLUS.push({id:'team',ico:'💬',nom:'Groupe Team Clipia',ouvrir:ouvrirGroupe})}
 /* bouton dans l'onglet Agents, et emblème devant chaque nom */
 if(typeof majAgents==='function'){const _maj=majAgents;majAgents=function(){_maj.apply(this,arguments);const p=document.getElementById('pAgents');if(!p)return;
   if(!p.querySelector('#eqBtn')){const b=document.createElement('button');b.className='btn p';b.id='eqBtn';b.style.margin='6px 0 12px';b.textContent='📋 Tableau de l\'équipe start-up';b.onclick=ouvrirTableau;const h=p.querySelector('h1');if(h&&h.nextElementSibling)h.nextElementSibling.after(b);else p.prepend(b)}
+  if(!p.querySelector('#tcBtn')){const b=document.createElement('button');b.className='btn';b.id='tcBtn';b.style.margin='0 0 12px 6px';b.textContent='💬 Team Clipia';b.onclick=ouvrirGroupe;const e=p.querySelector('#eqBtn');if(e)e.after(b);else p.prepend(b)}
   /* l'avatar animé de chaque agent est ajouté par avatars.js */}}
 })();
