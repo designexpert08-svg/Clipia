@@ -27,11 +27,13 @@ const norm=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(
 const trouverAgent=n=>E.agents.find(a=>norm(a.nom)===norm(n)||a.id===norm(n));
 
 const DOC_OUTILS={
+  notifier:'<outil nom="notifier">ta question ou ton message à la personne, en une ou deux phrases</outil> — envoie une notification sur le téléphone de la personne (Clipia Chat). Uniquement quand tu as vraiment besoin d\'elle (une décision, un accès, une validation) ou pour un résultat important ; jamais pour un simple « c\'est en cours ».',
+  apprendre:'<outil nom="apprendre">une leçon courte et concrète tirée de ton travail (ce qui marche, ce qu\'il faut éviter, une préférence de la personne)</outil> — tu t\'améliores : la leçon est ajoutée à tes consignes permanentes.',
   image:'<outil nom="image" format="carre|portrait|paysage">description détaillée de l\'image, en anglais</outil> — crée une image.',
   musique:'<outil nom="musique" titre="…" style="calme|lofi|pop|epique|dance|triste|jazz" tempo="60-160" tonalite="C|D|E|F|G|A|B" mode="majeur|mineur" mesures="8-32"></outil> — compose une musique originale.',
   video:'<outil nom="video" titre="…" format="vertical|horizontal" narration="oui|non" style="calme|lofi|pop|epique|dance|triste|jazz|aucune">une scène par ligne, 3 à 6 lignes, sous la forme : texte court affiché | description de l\'image en anglais</outil> — monte un clip vidéo avec images, textes, musique et narration parlée (le texte de chaque scène est lu à voix haute si narration="oui").',
   code:'<outil nom="code" fichier="nom.ext" app="oui|non" titre="Nom" icone="emoji">contenu COMPLET du fichier</outil> — crée un fichier (une application, un jeu ou un site = un seul fichier .html (mets app="oui" avec titre et icone pour qu\'elle apparaisse comme application sur l\'écran d\'accueil), avec CSS et JS intégrés, adapté au téléphone, entièrement fonctionnel).',
-  deleguer:'<outil nom="deleguer" agent="Nom">tâche précise à confier</outil> — confie une tâche à un sous-agent et récupère son résultat.',
+  deleguer:'<outil nom="deleguer" agent="Nom">question ou tâche précise</outil> — interroge n\'importe quel autre agent (avis, aide, vérification, partie du travail) et récupère sa réponse.',
   agent_creer:'<outil nom="agent_creer" agent="Nom" role="description courte" outils="image,musique,video,code,deleguer,memoire" sous_agents="Nom1,Nom2" voix="façon de parler, ex : douce et lente">instructions détaillées du nouvel agent</outil> — crée un agent durable (et ses sous-agents) dans l\'application.',
   memoire:'<outil nom="memoire">fait à retenir sur la personne ou le projet</outil> — mémorise pour les prochaines conversations.',
   contact:'<outil nom="contact">nom à chercher</outil> — cherche dans les contacts du téléphone (nom + numéro).',
@@ -46,7 +48,7 @@ const TONS={chaleureux:'chaleureux et bienveillant',pro:'professionnel et préci
 
 function systeme(agent,prof,voix){
   const P=E.profil,pc=!!(E.pc.url&&E.pc.jeton);
-  const permis=(agent?agent.outils:TOUS_OUTILS).filter(o=>o!=='pc'||pc).filter(o=>o!=='google'||(window.Google&&Google.connecte())).filter(o=>o!=='kodi'||(window.Kodi&&Kodi.actif())).filter(o=>!OUTILS_ANDROID.includes(o)||!!NATIF).filter(o=>o!=='deleguer'||prof<2).filter(o=>o!=='agent_creer'||prof<1);
+  const permis=[...new Set([...(agent?agent.outils:TOUS_OUTILS),'deleguer','notifier','apprendre'])].filter(o=>o!=='pc'||pc).filter(o=>o!=='google'||(window.Google&&Google.connecte())).filter(o=>o!=='kodi'||(window.Kodi&&Kodi.actif())).filter(o=>!OUTILS_ANDROID.includes(o)||!!NATIF).filter(o=>o!=='deleguer'||prof<3).filter(o=>o!=='notifier'||prof<2).filter(o=>o!=='agent_creer'||prof<1);
   const l=[];
   l.push(agent&&prof>0?`Tu es « ${agent.nom} », un sous-agent de Clipia. ${agent.instructions}`:agent?`Tu es Clipia X10.1 (CLENDAX, créée par Clin Fabrice), en ce moment dans le rôle de l'agent « ${agent.nom} » : ${agent.role} ${agent.instructions}`:`Tu es Clipia X10.1, l'assistante personnelle de CLENDAX, créée par Clin Fabrice. Tu es une vraie assistante qui agit : tu codes, crées des images, des musiques et des vidéos, et diriges des agents et sous-agents.`);
   l.push(`Langue : français. ${P.tu?'Tu tutoies':'Tu vouvoies'} la personne${P.prenom?' et tu l\'appelles '+P.prenom:''}. Ton : ${TONS[P.ton]||TONS.chaleureux}.`);
@@ -54,9 +56,12 @@ function systeme(agent,prof,voix){
   if(permis.length){
     l.push('OUTILS : pour agir, écris une balise <outil …>…</outil> (plusieurs possibles dans un même message). L\'application l\'exécute et te renvoie le résultat. Ne dis jamais qu\'une chose est faite avant d\'avoir reçu le résultat. Si la personne demande de créer quelque chose, utilise l\'outil au lieu d\'expliquer comment faire.');
     permis.forEach(o=>l.push('• '+DOC_OUTILS[o]));
-    if(permis.includes('deleguer')){const sa=(agent?agent.sousAgents:E.agents.map(a=>a.nom)).filter(Boolean);if(sa.length)l.push('Sous-agents disponibles : '+sa.join(', ')+'.')}
+    if(permis.includes('deleguer')){const autres=E.agents.filter(a=>!agent||a.id!==agent.id);
+      if(autres.length)l.push('ÉQUIPE : tu es libre d\'interroger n\'importe quel agent à tout moment avec l\'outil deleguer (agent="Nom") : pour un avis, une vérification ou une partie du travail. Si tu bloques, demande de l\'aide à celui qui s\'y connaît le mieux, et ainsi de suite. Agents : '+autres.map(a=>a.nom+' ('+String(a.role||'').split(/[:.]/)[0].trim()+')').join(', ')+(agent?', Clipia (la coordinatrice, agent="Clipia")':'')+'.')}
   }else l.push('Tu n\'as pas d\'outil : réponds par du texte.');
   {const st=(voix&&voix.style)||(agent&&agent.voix&&agent.voix.style);if(st&&!prof)l.push('Manière de parler (tes réponses seront lues à voix haute) : '+st+'. Adapte le rythme, les phrases et le vocabulaire à cette façon de parler.')}
+  {const lc=agent?agent.lecons:E.leconsClipia;if(lc&&lc.length)l.push('TES LEÇONS (tirées de ton expérience, applique-les) : '+lc.slice(-20).join(' ; ')+'.')}
+  if(!agent&&E.promptClipia)l.push('CONSIGNES DE LA PERSONNE POUR CLIPIA : '+E.promptClipia);
   if(!prof&&E.memoire.length)l.push('À retenir sur la personne : '+E.memoire.slice(-15).join(' ; ')+'.');
   return l.join('\n');
 }
@@ -123,10 +128,17 @@ async function executer(a,ctx){
       const k=E.agents.findIndex(x=>x.id===ag.id);if(k>=0)E.agents[k]=ag;else E.agents.push(ag);sauver();if(window.UI)UI.majAgents();
       return `Agent « ${n} » ${k>=0?'mis à jour':'créé'} (outils : ${ag.outils.join(', ')}${ag.sousAgents.length?' ; sous-agents : '+ag.sousAgents.join(', '):''}). Il apparaît dans l'onglet Agents.`;
     }
+    if(nom==='notifier'){const qui=ctx.agent||null;const t=String(corps||'').trim().slice(0,400);if(!t)return 'Message vide.';
+      if(window.Fenetres&&Fenetres.notifier){Fenetres.notifier(qui?qui.id:'clipia',t);return 'Notification envoyée à la personne. Sa réponse arrivera dans ta discussion.'}return 'Notifications indisponibles.'}
+    if(nom==='apprendre'){const t=String(corps||'').trim().slice(0,240);if(!t)return 'Leçon vide.';const cible=ctx.agent||null;
+      if(cible){cible.lecons=(cible.lecons||[]).concat(t).slice(-30)}else{E.leconsClipia=(E.leconsClipia||[]).concat(t).slice(-30)}sauver();return 'Leçon retenue.'}
+    if(nom==='deleguer'&&norm(at.agent)==='clipia'){if(ctx.profondeur>=3)return 'Profondeur maximale de délégation atteinte.';etape('Je demande à Clipia…');
+      const r=await boucle({agent:null,entree:corps,profondeur:ctx.profondeur+1,creations:ctx.creations,compteur:ctx.compteur,etape,voix:ctx.voix});return `Réponse de Clipia : ${r.texte||'(terminé)'}`}
     if(nom==='deleguer'){
       const ag=trouverAgent(at.agent);if(!ag)return `Agent « ${at.agent} » introuvable. Disponibles : ${E.agents.map(x=>x.nom).join(', ')}.`;
-      if(ctx.profondeur>=2)return 'Profondeur maximale de délégation atteinte.';
-      etape('Sous-agent « '+ag.nom+' » au travail…');
+      if(ctx.profondeur>=3)return 'Profondeur maximale de délégation atteinte.';
+      if(ctx.agent&&ctx.agent.id===ag.id)return 'Tu ne peux pas te déléguer à toi-même : demande à un autre agent.';
+      etape((ctx.agent?ctx.agent.nom:'Clipia')+' demande à « '+ag.nom+' »…');
       const r=await boucle({agent:ag,entree:corps,profondeur:ctx.profondeur+1,creations:ctx.creations,compteur:ctx.compteur,etape,voix:ctx.voix});
       return `Résultat de « ${ag.nom} » : ${r.texte||'(terminé)'}`;
     }

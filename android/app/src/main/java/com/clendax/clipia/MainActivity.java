@@ -311,6 +311,7 @@ public class MainActivity extends AppCompatActivity {
         montrerHorsLigne(false);
         if (estAssist(getIntent())) assistEnAttente = true;
         capterPair(getIntent());
+        lireAgentNotif(getIntent());
         vue.loadUrl(ACCUEIL);
     }
 
@@ -504,10 +505,56 @@ public class MainActivity extends AppCompatActivity {
         return a.equals("com.clendax.clipia.ASSIST") || a.equals(Intent.ACTION_ASSIST);
     }
 
+    // ------------------------------------------------------------------
+    // Notifications des agents (« Clipia Chat »)
+    // ------------------------------------------------------------------
+    private volatile String agentNotif = "";
+    private static final String CANAL_AGENTS = "clipia_agents";
+    private static final int DEMANDE_NOTIF = 4711;
+
+    private boolean lireAgentNotif(Intent i) {
+        if (i == null) return false;
+        String a = i.getStringExtra("clipia_agent");
+        if (a == null || a.isEmpty()) return false;
+        i.removeExtra("clipia_agent");
+        agentNotif = a;
+        if (vue != null) versJs("window.__clipiaAgent&&window.__clipiaAgent(" + org.json.JSONObject.quote(a) + ")");
+        return true;
+    }
+
+    /** valeur = JSON {id, titre, texte}. Affiche une notification ; la toucher ouvre la discussion de l'agent. */
+    private String notifier(String valeur) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(valeur == null ? "{}" : valeur);
+            String id = o.optString("id", "clipia"), titre = o.optString("titre", "Clipia"), texte = o.optString("texte", "");
+            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, "android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                principal.post(() -> androidx.core.app.ActivityCompat.requestPermissions(this, new String[]{"android.permission.POST_NOTIFICATIONS"}, DEMANDE_NOTIF));
+                return "permission";
+            }
+            android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CANAL_AGENTS) == null) {
+                android.app.NotificationChannel c = new android.app.NotificationChannel(CANAL_AGENTS, "Messages des agents", android.app.NotificationManager.IMPORTANCE_HIGH);
+                c.setDescription("Clipia et ses agents te posent une question ou te donnent un résultat.");
+                nm.createNotificationChannel(c);
+            }
+            Intent ouvrir = new Intent(this, MainActivity.class).putExtra("clipia_agent", id).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(this, id.hashCode(), ouvrir,
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+            androidx.core.app.NotificationCompat.Builder b = new androidx.core.app.NotificationCompat.Builder(this, CANAL_AGENTS)
+                    .setSmallIcon(R.mipmap.ic_launcher).setContentTitle(titre).setContentText(texte)
+                    .setStyle(new androidx.core.app.NotificationCompat.BigTextStyle().bigText(texte))
+                    .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(pi);
+            androidx.core.app.NotificationManagerCompat.from(this).notify(id.hashCode(), b.build());
+            return "ok";
+        } catch (SecurityException e) { return "permission"; }
+        catch (Exception e) { return String.valueOf(e.getMessage()); }
+    }
+
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (lireAgentNotif(intent)) return;
         if (capterPair(intent)) return;
         Uri d = intent.getData();
         if (d != null && "clipia".equals(d.getScheme()) && "oauth".equals(d.getHost()) && vue != null) {
@@ -1022,6 +1069,8 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public String action(final String cle, final String nom, final String valeur) {
             if (!autorise(cle)) return "refuse";
+            if ("quitter".equals(nom)) { principal.post(() -> finishAndRemoveTask()); return "ok"; }
+            if ("notifier".equals(nom)) return notifier(valeur);
             try {
                 Intent i = null;
                 switch (nom) {
@@ -1055,6 +1104,10 @@ public class MainActivity extends AppCompatActivity {
                 return "ok";
             } catch (Exception e) { return String.valueOf(e.getMessage()); }
         }
+
+        /** Agent dont la notification a ouvert l'application (vide sinon) ; lu une seule fois. */
+        @JavascriptInterface
+        public String agentEnAttente() { String a = agentNotif; agentNotif = ""; return a == null ? "" : a; }
 
         @JavascriptInterface
         public String lampe(final String cle, final boolean on) {
