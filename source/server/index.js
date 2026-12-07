@@ -24,6 +24,8 @@ import { CONNECTORS, byId as connectorById, groups } from './connectors/manifest
 import { buildAuthUrl, handleCallback, disconnect, isConfigured, redirectUri } from './connectors/oauth.js';
 import { enqueue, listJobs, getJob, subscribe, cancel, stats as jobStats, observer as observerFile } from './jobs/queue.js';
 import * as activite from './noyau/activite.js';
+import * as postes from './noyau/postes.js';
+import { envoyerWhatsApp } from './connectors/publish.js';
 import './jobs/runners.js';
 import { PLANS, createCheckout, customerPortal, verifyWebhook, applyEvent, currentPlan, checkQuota } from './billing/stripe.js';
 import { RATIOS } from './pipelines/music-to-clip.js';
@@ -64,6 +66,9 @@ import * as credit from './noyau/credit.js';
 import * as licence from './noyau/licence.js';
 import * as pontOC from './noyau/pont-openclaw.js';
 import * as distant from './noyau/acces-distant.js';
+import { creerVitrine } from './vitrine.js';
+import { creerGmailAppli, envoyerSmtp, construireMime } from './gmail-appli.js';
+import { creerFacturation } from './facturation.js';
 import * as appareils from './noyau/appareils.js';
 import * as chatTel from './noyau/chat-telephone.js';
 import * as auditMod from './noyau/audit.js';
@@ -240,6 +245,30 @@ function executerTache(type, payload) {
    outils (images, clips, ordinateur, navigateur, agents), mémoire, bascule automatique de moteur. Avant : ancien pilote du
    studio, avec le premier moteur à clé trouvé et aucune de ces capacités. */
 const histMessagerie = new Map();
+
+/* Postes des agents : un message « @agent … » (WhatsApp, Slack, Telegram) va dans la discussion de cet agent. */
+async function routerMessage(texte, ctx = {}) {
+  const v = postes.viser(texte);
+  if (!v) return repondreMessage(texte, {}, ctx);
+  const a = activite.instantane(0).agents.find(x => x.id === v.agent);
+  await postes.recevoir(v.agent, v.texte, { canal: ctx.canal === 'whatsapp' ? 'whatsapp' : 'ecran', travaille: a?.statut === 'travaille' });
+  return a?.statut === 'travaille'
+    ? `Transmis à ${a.nom} : il en tient compte à sa prochaine étape.`
+    : `Transmis à ${a?.nom || v.agent}. Sa réponse arrive ici et sur son écran.`;
+}
+postes.brancher({
+  whatsapp: envoyerWhatsApp,
+  async repondre(agent, texte, historique) {
+    const a = activite.AGENTS[agent];
+    const h = historique.slice(0, -1).map(m => ({ role: m.de === 'personne' ? 'user' : 'assistant', content: String(m.texte).slice(0, 1500) }));
+    const r = await noyauBoucle.converser({
+      message: `[Tu réponds en tant que « ${a.nom} » de Clipia — ${a.role} Réponds court, en français, à la personne qui t'écrit sur ton écran dédié.]\n\n${String(texte).slice(0, 4000)}`,
+      historique: h.slice(-8), vocal: false
+    }, () => {});
+    return String(r.texte || '').trim() || 'Bien reçu.';
+  }
+});
+
 async function repondreMessage(texte, opts = {}, ctx = {}) {
   const cle = (ctx.canal || 'x') + ':' + (ctx.de || 'x');
   const historique = histMessagerie.get(cle) || [];
@@ -251,6 +280,13 @@ async function repondreMessage(texte, opts = {}, ctx = {}) {
   return fichier ? { texte: t, fichier } : t;
 }
 
+const vitrine = creerVitrine({ dossier: DATA_DIR, urlPublique: () => env('PUBLIC_URL', '') });
+const gmailAppli = creerGmailAppli({ vault });
+const facturation = creerFacturation({ dossier: DATA_DIR, envoyerMail: async ({ a, copie, sujet, texte, pieces }) => {
+  const id = { adresse: vault.get('GMAIL_ADRESSE'), motDePasse: vault.get('GMAIL_MDP_APPLI') };
+  if (!id.adresse || !id.motDePasse) throw new Error('Gmail n\'est pas relié au serveur (Réglages d\'envoi).');
+  await envoyerSmtp(id, [a, copie].filter(Boolean), construireMime({ a, sujet, texte, pieces }));
+} });
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
@@ -259,6 +295,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('access-control-allow-headers', 'content-type, authorization, stripe-signature, x-clipia-ext');
   res.setHeader('access-control-allow-methods', 'GET,POST,PUT,DELETE,OPTIONS');
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+  if (vitrine.publique(req, res, p, url)) return;   // maquettes envoyées aux prospects : publiques, isolées (CSP sandbox)
 
   // X10 : Clipia est gratuite. Aucun verrou ; seule l'option développeur (code) débloque les outils de développement.
 
@@ -281,6 +318,9 @@ const server = http.createServer(async (req, res) => {
     if (p === '/mcp' && !licence.devActive()) { res.writeHead(402, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ erreur: 'Option développeur requise (9,90 €/mois).', url: licence.URL_ACHAT })); }
     if ((p === '/mcp' || p.startsWith('/api/telephone/')) && !distant.jetonValide(req.headers.authorization)) { res.writeHead(401, { 'content-type': 'application/json', 'www-authenticate': 'Bearer' }); return res.end(JSON.stringify({ erreur: 'Jeton manquant ou invalide.' })); }
   }
+  if (p.startsWith('/api/telephone/vitrine/') && await vitrine.telephone(req, res, p, jbody, json)) return;
+  if (p.startsWith('/api/telephone/gmail/') && await gmailAppli(req, res, p, url, jbody, json)) return;
+  if (p.startsWith('/api/telephone/facturation/') && await facturation.routes(req, res, p, url, jbody, json)) return;
   if (RESEAU) {
     const ck = /(?:^|; )clipia_code=(\d+)/.exec(req.headers.cookie || '');
     const ok = (ck && ck[1] === CODE_ACCES) || req.headers.authorization === 'Bearer ' + CODE_ACCES
@@ -1634,11 +1674,11 @@ const server = http.createServer(async (req, res) => {
         if (verifierAbonnementMeta(url.searchParams)) { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(url.searchParams.get('hub.challenge') || ''); }
         res.writeHead(403); return res.end('jeton invalide');
       }
-      const r = webhookWhatsApp(await body(req, 1_000_000), req.headers, (texte, ctx) => repondreMessage(texte, {}, ctx));
+      const r = webhookWhatsApp(await body(req, 1_000_000), req.headers, (texte, ctx) => routerMessage(texte, ctx));
       return json(res, r.corps, r.code);
     }
     if (p === '/api/webhooks/slack' && req.method === 'POST') {
-      const r = webhookSlack(await body(req, 1_000_000), req.headers, (texte, ctx) => repondreMessage(texte, {}, ctx));
+      const r = webhookSlack(await body(req, 1_000_000), req.headers, (texte, ctx) => routerMessage(texte, ctx));
       return json(res, r.corps, r.code);
     }
 
@@ -1674,6 +1714,45 @@ const server = http.createServer(async (req, res) => {
       const off = activite.abonner(evt => ecrire({ type: 'evenement', evenement: evt }));
       const bat = setInterval(() => { try { res.write(': ♥\n\n'); } catch {} }, 15000);
       req.on('close', () => { off(); clearInterval(bat); }); return;
+    }
+
+    // ─── POSTES DES AGENTS : écran, discussion, instructions, fichiers ────
+    if (p.startsWith('/agents/') && /^\/agents\/[a-z]+\/?$/.test(p)) return serveStatic(res, path.join(WEB, 'poste.html'), req);
+    if (p === '/api/postes/reglages' && req.method === 'GET') return json(res, { whatsapp: postes.numeroWhatsApp() ? '…' + postes.numeroWhatsApp().slice(-4) : '' });
+    if (p === '/api/postes/reglages' && req.method === 'POST') { const b = await jbody(req); const n = postes.reglerWhatsApp(b.whatsapp); return json(res, { whatsapp: n ? '…' + n.slice(-4) : '' }); }
+    {
+      const m = /^\/api\/postes\/([a-z]+)(\/[a-z]+)?(\/[^/]+)?$/.exec(p);
+      if (m && postes.existe(m[1])) {
+        const agent = m[1], quoi = m[2] || '', arg = m[3] ? decodeURIComponent(m[3].slice(1)) : '';
+        const statut = () => activite.instantane(0).agents.find(x => x.id === agent);
+        if (!quoi && req.method === 'GET') return json(res, { ...postes.poste(agent), etat: statut(), evenements: activite.instantane(600).evenements.filter(e => e.agent === agent).slice(-150) });
+        if (quoi === '/messages' && req.method === 'POST') {
+          const b = await jbody(req);
+          const msg = await postes.recevoir(agent, b.texte, { fichiers: Array.isArray(b.fichiers) ? b.fichiers.slice(0, 20) : [], travaille: statut()?.statut === 'travaille' });
+          return json(res, msg);
+        }
+        if (quoi === '/fichiers' && req.method === 'POST') {
+          const nom = url.searchParams.get('nom') || 'fichier';
+          const f = postes.deposerFichier(agent, nom, await body(req, 200 * 1024 * 1024), req.headers['content-type']);
+          return json(res, f);
+        }
+        if (quoi === '/fichiers' && req.method === 'GET' && !arg) return json(res, postes.listerFichiers(agent));
+        if (quoi === '/fichiers' && req.method === 'GET' && arg) {
+          const f = postes.cheminFichier(agent, arg);
+          if (!f) { res.writeHead(404); return res.end('introuvable'); }
+          // Toujours en téléchargement, jamais interprété par le navigateur (un .html reçu ne s'exécute pas ici).
+          res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': fs.statSync(f).size, 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(f).replace(/^[a-z0-9]+-/, ''))}`, 'x-content-type-options': 'nosniff', 'content-security-policy': 'sandbox' });
+          return fs.createReadStream(f).pipe(res);
+        }
+        if (quoi === '/flux' && req.method === 'GET') {
+          res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+          const ecrire = d => { try { res.write(`data: ${JSON.stringify(d)}\n\n`); } catch {} };
+          const off1 = activite.abonner(evt => { if (evt.agent === agent) ecrire({ type: 'evenement', evenement: evt, etat: statut() }); });
+          const off2 = postes.abonner(evt => { if (evt.agent === agent) ecrire(evt); });
+          const bat = setInterval(() => { try { res.write(': ♥\n\n'); } catch {} }, 15000);
+          req.on('close', () => { off1(); off2(); clearInterval(bat); }); return;
+        }
+      }
     }
 
     // ─── WORKFLOWS ────────────────────────────────────────────────────────

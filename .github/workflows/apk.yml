@@ -10,7 +10,7 @@ on:
       - '.github/workflows/apk.yml'
 
 permissions:
-  contents: read
+  contents: write   # pour publier l'APK dans l'onglet Releases
 
 concurrency:
   group: apk
@@ -136,6 +136,20 @@ jobs:
           name: Clipia-APK
           path: telechargements/${{ steps.apk.outputs.nom }}
           retention-days: 30
+
+      - name: Publier l'APK dans les Releases (lien de téléchargement permanent)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-v${{ steps.apk.outputs.version }}"
+          F="telechargements/${{ steps.apk.outputs.nom }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$F" --clobber
+          else
+            gh release create "$TAG" "$F" --target "$GITHUB_SHA" --title "Clipia Android ${{ steps.apk.outputs.version }}" \
+              --notes "Application Android de Clipia X10 (${{ steps.apk.outputs.taille }}). SHA-256 : ${{ steps.apk.outputs.somme }}. Signature permanente : ${{ steps.cle.outputs.permanente }}."
+          fi
 
       - name: Joindre la cle temporaire pour pouvoir la conserver
         if: steps.cle.outputs.permanente == 'non'

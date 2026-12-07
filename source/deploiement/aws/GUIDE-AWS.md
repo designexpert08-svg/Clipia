@@ -64,7 +64,7 @@ En haut à droite de la console, choisissez **Europe (Paris) eu-west-3**. Gardez
 
    ```bash
    #!/bin/bash
-   curl -fsSL https://raw.githubusercontent.com/fabriceclin02-glitch/clipia/main/source/deploiement/aws/installer.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/designexpert08-svg/Clipia/main/source/deploiement/aws/installer.sh | bash
    ```
 
 9. Touchez **Lancer l'instance**.
@@ -143,3 +143,71 @@ Ne mettez **jamais** une clé dans GitHub, dans un message, ou dans les « Donn�
 - Deux conteneurs : **clipia** (le serveur Node.js, non exposé directement) et **caddy** (HTTPS automatique avec Let's Encrypt, adresse gratuite `sslip.io`).
 - Les données de Clipia (conversations, médias, coffre) sont dans `/opt/clipia-donnees` et survivent aux redémarrages.
 - Ollama (IA locale) n'est **pas** installé : 2 Go de mémoire ne suffisent pas. Clipia utilise les moteurs en ligne dont vous donnez la clé.
+
+---
+
+## Les agents : un écran et une machine chacun
+
+- `https://…sslip.io/agents` : touchez un agent pour ouvrir **son écran** (`/agents/<agent>`). Trois onglets : **Travail en direct** (chaque étape), **Discussion** (vos messages deviennent des instructions lues à sa prochaine étape ; au repos, il vous répond), **Fichiers** (trombone : tout type, 200 Mo au plus).
+- **WhatsApp** : enregistrez votre numéro en haut de `/agents`. Un agent peut alors vous écrire (outil `contacter_personne`), et vous lui répondez en commençant par `@agent`, par exemple `@developpeur ajoute un bouton`. Il faut que le connecteur WhatsApp de Clipia soit configuré (jeton, identifiant de numéro, secret d'application).
+- **Une machine par agent** : `bac-developpeur`, `bac-autonome`, `bac-travaux` et `bac-agents` sont des conteneurs séparés, sans accès à internet, sans clé, en utilisateur non root, chacun avec son propre disque (`/opt/clipia-donnees/projets` pour le développeur, `/opt/clipia-machines/<agent>` pour les autres). Avec 2 Go, le serveur `t4g.small` est juste : passez en `t4g.medium` (4 Go) si les agents travaillent souvent en même temps.
+
+## Machines Linux des agents (écran en direct)
+
+Chaque agent de l'équipe (Léo, Filou, Hulotte, Mimi, Bricole, Pixel, Turbo, Plume, Caramel, Pompon, Zen) et Clipia
+a sa propre machine Linux : un bureau virtuel avec un navigateur qu'il pilote, LibreOffice, Inkscape, GIMP, Blender,
+FreeCAD, LibreCAD, Sweet Home 3D, Kdenlive, Shotcut et ffmpeg. Il peut installer d'autres logiciels libres
+(paquets Debian) quand tu le lui demandes, ou te le proposer.
+
+Ce que tu vois : dans l'appli, liste des agents → bouton 🖥 → l'écran de sa machine en direct et la liste de ce qu'il fait.
+
+### Mise en route (une seule fois)
+1. Les machines demandent de la mémoire : compte environ 2 Go par machine allumée. Pour 4 à 6 machines en même temps,
+   il faut un serveur d'au moins 16 Go (ex. t3.xlarge). Les machines éteintes ne coûtent rien de plus.
+2. Sur le serveur, ajoute la ligne `CLIPIA_POSTES=1` dans `/opt/clipia-config/.env`, puis relance l'installateur :
+   `sudo bash /usr/local/bin/clipia-installer.sh`. La première construction prend 15 à 30 minutes.
+3. L'adresse et les jetons à coller dans l'appli sont écrits dans `/opt/clipia-postes/jetons.txt` (lisible seulement
+   par l'administrateur du serveur) : `sudo cat /opt/clipia-postes/jetons.txt`. Ne les envoie jamais par chat.
+4. Dans l'appli : Agents → 🖥 → réglages, colle l'adresse `https://<ton-domaine>/postes/{agent}` et les jetons.
+
+### Sécurité
+- Chaque machine est un conteneur à part, sur un réseau qui a accès à internet mais pas aux données de Clipia.
+- L'agent y travaille en utilisateur normal. Son seul droit administrateur : installer des paquets Debian par leur nom.
+- L'écran en direct et les actions demandent le jeton propre à chaque machine, et passent par HTTPS.
+- Les agents utilisent des comptes et des offres gratuites normales. Ils ne créent pas de comptes à répétition pour
+  contourner un paiement.
+
+---
+
+## Mettre à jour un serveur déjà installé (sans terminal)
+
+Pour un serveur créé avant le changement de dépôt GitHub : il suit encore l'ancien dépôt. Une seule fois :
+
+1. EC2 → **Instances** → cochez `clipia` → **État de l'instance** → **Arrêter**. Attendez « Arrêté ».
+2. **Actions** → **Paramètres de l'instance** → **Modifier les données utilisateur**. Effacez tout et collez :
+
+   ```
+   Content-Type: multipart/mixed; boundary="//"
+   MIME-Version: 1.0
+
+   --//
+   Content-Type: text/cloud-config; charset="us-ascii"
+
+   cloud_final_modules:
+   - [scripts-user, always]
+
+   --//
+   Content-Type: text/x-shellscript; charset="us-ascii"
+
+   #!/bin/bash
+   while pgrep -f clipia-installer.sh >/dev/null; do sleep 5; done
+   curl -fsSL https://raw.githubusercontent.com/designexpert08-svg/Clipia/main/source/deploiement/aws/installer.sh -o /usr/local/bin/clipia-installer.sh
+   bash /usr/local/bin/clipia-installer.sh
+   --//--
+   ```
+
+3. **Enregistrer**, puis **État de l'instance** → **Démarrer**.
+4. Après 5 à 10 minutes, **Actions** → **Surveiller et dépanner** → **Obtenir le journal système** : les lignes `[clipia]` donnent
+   la nouvelle adresse (l'IP change après un arrêt). Le code d'accès, les clés et les données ne changent pas.
+
+Ensuite, le serveur se met à jour tout seul depuis ce dépôt à chaque démarrage.

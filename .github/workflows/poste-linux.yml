@@ -1,0 +1,83 @@
+# Vérifie la machine Linux des agents : construction (version légère) puis essai réel
+# du navigateur, des commandes, de la capture et de l'écran en direct.
+name: Machine Linux des agents
+on:
+  pull_request:
+    paths: ['source/postes-linux/**', '.github/workflows/poste-linux.yml']
+  push:
+    branches: [main]
+    paths: ['source/postes-linux/**']
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire (sans les gros logiciels de création)
+        run: docker build -t clipia-poste --build-arg CREATION="inkscape" source/postes-linux
+      - name: Démarrer une machine
+        run: |
+          docker run -d --name poste -p 8100:8100 -e POSTE_JETON=essai-ci -e POSTE_NOM=Essai --shm-size 1g \
+            --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID --cap-add KILL clipia-poste
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8100/sante && break; sleep 2; done
+      - name: Essayer les actions
+        run: |
+          set -e
+          f() { curl -fsS -H 'Authorization: Bearer essai-ci' -X POST http://127.0.0.1:8100/do -d "$1"; echo; }
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8100/do -d '{"action":"ls"}')" = 401
+          f '{"action":"shell","cmd":"whoami && inkscape --version"}' | tee r1 ; grep -q agent r1
+          f '{"action":"write","path":"essai/a.txt","content":"bonjour"}'
+          f '{"action":"read","path":"../../etc/shadow"}' | tee r2 ; grep -q "hors de l" r2
+          f '{"action":"goto","url":"https://example.com"}' | tee r3 ; grep -q "Example Domain" r3
+          f '{"action":"capture"}' | tee r4 ; grep -q "captures/" r4
+          f '{"action":"installer","paquets":"cowsay"}' | tee r5 ; grep -q "Installé" r5
+          curl -s --max-time 6 "http://127.0.0.1:8100/flux?t=essai-ci" -o flux.bin || true
+          test "$(wc -c < flux.bin)" -gt 5000
+          curl -fs "http://127.0.0.1:8100/view?t=essai-ci" | grep -q "Machine de Essai"
+      - name: Vrai bureau (Xfce) et bureau à distance (noVNC)
+        run: |
+          set -e
+          sleep 15
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8100/bureau/vnc.html)" = 401
+          curl -fsS -c cj "http://127.0.0.1:8100/bureau/?t=essai-ci" | grep -q "vnc.html"
+          curl -fsS -b cj http://127.0.0.1:8100/bureau/vnc.html | grep -qi "novnc"
+          curl -s -i -N --max-time 4 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" \
+            -H "Sec-WebSocket-Key: SGVsbG8sIHdvcmxkIQ==" -H "Sec-WebSocket-Protocol: binary" \
+            "http://127.0.0.1:8100/bureau/websockify?t=essai-ci" | head -1 | tee ws ; grep -q " 101" ws
+          docker exec poste pgrep -l xfwm4
+          docker exec poste pgrep -l xfce4-panel
+          docker exec poste pgrep -l xfdesktop
+          docker exec -u agent poste sh -c 'ls ~/Bureau ~/.config/xfce4/panel'
+          mkdir -p capture && docker exec -u agent poste import -display :1 -window root /tmp/bureau.png && docker cp poste:/tmp/bureau.png capture/
+      - name: Mode équipe (un service, une machine par agent)
+        run: |
+          set -e
+          docker rm -f poste >/dev/null
+          docker run -d --name equipe -p 8200:8200 -e PORT=8200 -e POSTES="leo:Léo,zen:Zen" -e POSTE_JETON=essai-eq -e POSTE_PAUSE=1 --shm-size 1g \
+            --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID --cap-add KILL clipia-poste
+          for i in $(seq 1 40); do curl -fs http://127.0.0.1:8200/zen/sante && break; sleep 2; done
+          curl -fsS http://127.0.0.1:8200/sante | tee eq ; grep -q '"leo"' eq ; grep -q '"zen"' eq
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8200/leo/do -d '{"action":"ls"}')" = 401
+          curl -fsS -H 'Authorization: Bearer essai-eq' -X POST http://127.0.0.1:8200/zen/do -d '{"action":"write","path":"note.txt","content":"zen"}'
+          curl -fsS -H 'Authorization: Bearer essai-eq' -X POST http://127.0.0.1:8200/leo/do -d '{"action":"shell","cmd":"pwd; ls; echo $DISPLAY"}' | tee r ; grep -q ":1" r ; if grep -q note.txt r; then exit 1; fi
+          curl -fs "http://127.0.0.1:8200/zen/view?t=essai-eq" | grep -q "Machine de Zen"
+          sleep 15
+          curl -fsS -c cj "http://127.0.0.1:8200/zen/bureau/?t=essai-eq" | grep -q "vnc.html"
+          curl -fsS -b cj http://127.0.0.1:8200/zen/bureau/vnc.html | grep -qi "novnc"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b cj http://127.0.0.1:8200/leo/bureau/vnc.html)" = 401
+          curl -s -i -N --max-time 4 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" \
+            -H "Sec-WebSocket-Key: SGVsbG8sIHdvcmxkIQ==" -H "Sec-WebSocket-Protocol: binary" \
+            "http://127.0.0.1:8200/zen/bureau/websockify?t=essai-eq" | head -1 | tee ws ; grep -q " 101" ws
+          test "$(docker exec equipe pgrep -c xfwm4)" = 2
+          docker exec equipe free -m
+          mkdir -p capture && docker exec -u agent equipe import -display :2 -window root /tmp/zen.png && docker cp equipe:/tmp/zen.png capture/bureau-zen.png
+      - name: Capture du bureau
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: bureau-agent, path: capture/, if-no-files-found: ignore }
+      - name: Journal en cas d'échec
+        if: failure()
+        run: |
+          for c in poste equipe; do docker logs $c 2>&1 | tail -60; docker exec $c sh -c 'tail -n 30 /tmp/session-*.log /tmp/websockify-*.log /tmp/x11vnc-*.log /tmp/poste-*.log' || true; done

@@ -67,4 +67,20 @@ t('activité : les secrets sont masqués et les étapes suivies', () => {
 });
 const { verifier } = await import(new URL('../server/noyau/licence.js', import.meta.url));
 t('un faux code de licence est rejeté', () => { assert.equal(verifier('CLIPX-AAAAA-BBBBB-CCCCC', 'a@b.fr').ok, false); assert.equal(verifier('n\'importe quoi'.repeat(12), 'a@b.fr').ok, false); });
+const postes = await import(new URL('../server/noyau/postes.js', import.meta.url));
+t('postes : « @agent » vise le bon agent', () => {
+  assert.equal(postes.viser('@developpeur ajoute un bouton').agent, 'developpeur');
+  assert.equal(postes.viser('@Agent développeur : fais X').texte, 'fais X');
+  assert.equal(postes.viser('bonjour'), null);
+});
+t('postes : instruction en direct lue une seule fois, fichier assaini', () => {
+  postes._reinitialiser();
+  postes.recevoir('developpeur', 'change la couleur', { travaille: true });
+  assert.match(postes.instructionsPourContexte('developpeur'), /change la couleur/);
+  assert.equal(postes.instructionsPourContexte('developpeur'), '');
+  const f = postes.deposerFichier('developpeur', '../../etc/passwd', Buffer.from('x'));
+  assert.ok(!f.fichier.includes('/'));
+  assert.ok(postes.cheminFichier('developpeur', f.fichier));
+  assert.equal(postes.cheminFichier('developpeur', '../messages.json'), null);
+});
 console.log(`\n${ok} vérifications réussies`);

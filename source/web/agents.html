@@ -49,7 +49,8 @@
 <body>
 <header>
   <h1>Agents Clipia <span id="etat" class="etat">connexion…</span></h1>
-  <div class="sous" id="sous">Ce que chaque agent fait, en direct.</div>
+  <div class="sous" id="sous">Ce que chaque agent fait, en direct. Touche un agent pour ouvrir son écran.</div>
+  <div class="sous" style="display:flex;gap:6px;margin-top:8px"><input id="wa" inputmode="tel" style="flex:1;background:var(--carte);color:var(--texte);border:1px solid var(--bord);border-radius:8px;padding:6px 8px" placeholder="Ton numéro WhatsApp, ex. 33612345678"><button id="waOk" style="background:var(--carte);color:var(--texte);border:1px solid var(--bord);border-radius:8px;padding:6px 10px">WhatsApp</button></div>
 </header>
 <main>
   <div class="grille" id="grille"></div>
@@ -105,9 +106,16 @@
     if (!filtre || evt.agent === filtre) { $('#fil').insertAdjacentHTML('afterbegin', ligne(evt, true)); $('#vide').hidden = true; }
   }
 
+  // Un appui sur une carte ouvre l'écran de l'agent : travail en direct, discussion, fichiers.
   $('#grille').addEventListener('click', (ev) => {
     const c = ev.target.closest('.agent'); if (!c) return;
-    filtre = filtre === c.dataset.id ? null : c.dataset.id; dessinerAgents(); dessinerFil();
+    location.href = '/agents/' + encodeURIComponent(c.dataset.id);
+  });
+  fetch('/api/postes/reglages').then(r => r.json()).then(d => { $('#wa').placeholder = d.whatsapp ? 'Numéro enregistré ' + d.whatsapp : 'Ton numéro WhatsApp, ex. 33612345678'; }).catch(() => {});
+  $('#waOk').addEventListener('click', async () => {
+    const r = await fetch('/api/postes/reglages', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ whatsapp: $('#wa').value }) });
+    const d = await r.json(); $('#wa').value = '';
+    $('#wa').placeholder = r.ok ? (d.whatsapp ? 'Numéro enregistré ' + d.whatsapp : 'Numéro retiré') : (d.erreur || 'Erreur');
   });
   $('#tout').addEventListener('click', () => { filtre = null; dessinerAgents(); dessinerFil(); });
 

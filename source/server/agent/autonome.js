@@ -7,6 +7,7 @@
 import { chat } from '../providers/gateway.js';
 import { memoire } from '../memoire/index.js';
 import { store } from '../lib/store.js';
+import * as postes from '../noyau/postes.js';
 import { planifier, diagnostiquer, critiquer, contexteLecons, enregistrerLecon } from './raisonnement.js';
 
 /** Les capacités réelles du studio, décrites pour le planificateur. */
@@ -95,6 +96,13 @@ export async function piloter({ objectif, provider, model, maxEtapes = 14, etatS
 
   for (let i = 0; i < maxEtapes; i++) {
     onEvent({ type: 'reflexion', etape: i + 1, total: maxEtapes });
+
+    const enDirect = postes.instructionsPourContexte('pilote');
+    if (enDirect) {
+      if (historique.at(-1)?.role === 'user') historique.at(-1).content += '\n\n' + enDirect;
+      else historique.push({ role: 'user', content: enDirect });
+      onEvent({ type: 'message', texte: 'Instructions en direct prises en compte.' });
+    }
 
     const r = await chat(provider, {
       model, system: SYSTEME(CAPACITES, memoire.contexte(), etatStudio, plan),

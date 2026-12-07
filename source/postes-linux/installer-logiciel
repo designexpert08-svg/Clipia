@@ -1,0 +1,12 @@
+#!/bin/sh
+# Installe des logiciels Debian pour l'agent. Lancé par sudo : n'accepte que des noms de paquets.
+set -eu
+[ "$#" -ge 1 ] || { echo "Usage : installer-logiciel paquet [paquet…]"; exit 2; }
+for p in "$@"; do
+  case "$p" in
+    -*|*[!a-z0-9.+-]*) echo "Nom de paquet refusé : $p"; exit 2 ;;
+  esac
+done
+apt-get update -qq
+apt-get install -y --no-install-recommends "$@"
+echo "Installé : $*"
