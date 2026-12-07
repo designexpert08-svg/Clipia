@@ -1,0 +1,126 @@
+[
+ {
+  "id": "intro",
+  "texte": "Bonjour, je suis Clipia, ton assistant personnel. Je suis là pour t'aider à créer toutes tes idées."
+ },
+ {
+  "id": "diapo1",
+  "texte": "Créez votre équipe comme une entreprise. Un chef d'équipe, des experts et des missions : vos agents travaillent ensemble, comme une vraie société."
+ },
+ {
+  "id": "diapo2",
+  "texte": "Votre studio de musique. Un compositeur, un parolier, un mixeur et un graphiste : une équipe qui écrit, compose et produit vos morceaux."
+ },
+ {
+  "id": "diapo3",
+  "texte": "Vos contenus TikTok et Instagram. Idées, scripts, montage et sous-titres : une équipe qui fabrique vos vidéos courtes et les programme."
+ },
+ {
+  "id": "diapo4",
+  "texte": "Devis, factures et comptabilité. Les devis en un clic, les factures envoyées automatiquement et le suivi des paiements : tout est réuni dans un même outil."
+ },
+ {
+  "id": "diapo5",
+  "texte": "Une équipe d'agents à votre service, qui agissent à vos idées et à vos convictions."
+ },
+ {
+  "id": "guide0-tu",
+  "texte": "On commence l'installation, pas à pas. Écris ton prénom dans la case, puis touche Suivant."
+ },
+ {
+  "id": "guide1-tu",
+  "texte": "Enchantée ! Choisis maintenant comment je te parle : touche « Tu » ou « Vous », puis le ton que tu préfères, puis la longueur de mes réponses."
+ },
+ {
+  "id": "guide2-tu",
+  "texte": "Maintenant, ma voix. Choisis la langue, la voix et le style qui te plaisent, puis touche « Écouter » pour l'essayer. Ensuite, touche « Autoriser et tester le micro » et dis-moi bonjour."
+ },
+ {
+  "id": "guide3-tu",
+  "texte": "Il me faut un cerveau pour réfléchir. Le plus simple : touche « Groq », crée ta clé gratuite sur le site qui s'ouvre, copie-la, reviens ici, colle-la dans la case et touche « Tester ». Dès qu'elle marche, je passe à la suite."
+ },
+ {
+  "id": "guide4-tu",
+  "texte": "Les images sont déjà activées. Touche Suivant."
+ },
+ {
+  "id": "guide4b-tu",
+  "texte": "Pour que je crée des images et des clips, touche « Activer les images » et choisis le service gratuit."
+ },
+ {
+  "id": "guide5-tu",
+  "texte": "Dernière étape, facultative : relier ton ordinateur. Si tu n'en as pas besoin maintenant, touche simplement « Passer »."
+ },
+ {
+  "id": "guide6-tu",
+  "texte": "Tout est prêt ! Touche « Commencer », puis touche la sphère pour me parler."
+ },
+ {
+  "id": "bravo0-tu",
+  "texte": "Parfait !"
+ },
+ {
+  "id": "bravo1-tu",
+  "texte": "C'est noté !"
+ },
+ {
+  "id": "bravo2-tu",
+  "texte": "Je t'entends bien !"
+ },
+ {
+  "id": "bravo3-tu",
+  "texte": "Mon cerveau fonctionne !"
+ },
+ {
+  "id": "bravo4-tu",
+  "texte": "Les images sont prêtes !"
+ },
+ {
+  "id": "bravo5-tu",
+  "texte": "Ton ordinateur est relié !"
+ },
+ {
+  "id": "guide0-vous",
+  "texte": "On commence l'installation, pas à pas. Écrivez votre prénom dans la case, puis touchez Suivant."
+ },
+ {
+  "id": "guide1-vous",
+  "texte": "Enchantée ! Choisissez maintenant comment je vous parle : touchez « Tu » ou « Vous », puis le ton que vous préférez, puis la longueur de mes réponses."
+ },
+ {
+  "id": "guide2-vous",
+  "texte": "Maintenant, ma voix. Choisissez la langue, la voix et le style qui vous plaisent, puis touchez « Écouter » pour l'essayer. Ensuite, touchez « Autoriser et tester le micro » et dites-moi bonjour."
+ },
+ {
+  "id": "guide3-vous",
+  "texte": "Il me faut un cerveau pour réfléchir. Le plus simple : touchez « Groq », créez votre clé gratuite sur le site qui s'ouvre, copiez-la, revenez ici, collez-la dans la case et touchez « Tester ». Dès qu'elle marche, je passe à la suite."
+ },
+ {
+  "id": "guide4-vous",
+  "texte": "Les images sont déjà activées. Touchez Suivant."
+ },
+ {
+  "id": "guide4b-vous",
+  "texte": "Pour que je crée des images et des clips, touchez « Activer les images » et choisissez le service gratuit."
+ },
+ {
+  "id": "guide5-vous",
+  "texte": "Dernière étape, facultative : relier votre ordinateur. Si vous n'en avez pas besoin maintenant, touchez simplement « Passer »."
+ },
+ {
+  "id": "guide6-vous",
+  "texte": "Tout est prêt ! Touchez « Commencer », puis touchez la sphère pour me parler."
+ },
+ {
+  "id": "bravo2-vous",
+  "texte": "Je vous entends bien !"
+ },
+ {
+  "id": "bravo5-vous",
+  "texte": "Votre ordinateur est relié !"
+ },
+ {
+  "id": "tuto-mail",
+  "texte": "Crée maintenant l'adresse e-mail de ton équipe : une seule boîte Gmail, que les huit agents partageront."
+ }
+]

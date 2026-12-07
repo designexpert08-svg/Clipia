@@ -22,25 +22,33 @@ function surAnneau(cx,cy,rx,ry,rot,a){const x=Math.cos(a)*rx,y=Math.sin(a)*ry;re
 /* dessine la sphère centrée en (cx,cy), de rayon de référence R, à l'instant t (secondes).
    o.angle : rotation de la sphère ; o.bat : battement 0→1 (gonfle et illumine) */
 function dessiner(c,cx,cy,R,t,o){
-  o=o||{};const bat=o.bat||0;
+  o=o||{};const bat=o.bat||0,pa=Math.max(0,Math.min(1,o.parle||0)),fixe=!!o.fixe;
+  /* couleur : rose-violet au repos, bleu-cyan lumineux quand elle parle, puis retour en douceur */
+  const mix=(a,b)=>a.map((v,i)=>Math.round(v+(b[i]-v)*pa));
+  const hc=mix([225,80,190],[70,170,255]),hc2=mix([160,50,170],[60,90,220]);
   // halo
-  let g=c.createRadialGradient(cx,cy,0,cx,cy,R*1.05);g.addColorStop(0,'rgba(225,80,190,'+(.72+bat*.28)+')');g.addColorStop(.3,'rgba(160,50,170,.5)');g.addColorStop(.55,'rgba(90,30,130,.3)');g.addColorStop(1,'rgba(40,20,90,0)');
+  let g=c.createRadialGradient(cx,cy,0,cx,cy,R*1.05);g.addColorStop(0,`rgba(${hc},${.72+bat*.28})`);g.addColorStop(.3,`rgba(${hc2},.5)`);g.addColorStop(.55,'rgba(90,30,130,.3)');g.addColorStop(1,'rgba(40,20,90,0)');
   c.fillStyle=g;c.beginPath();c.arc(cx,cy,R*1.05,0,TAU);c.fill();
   // anneau extérieur (cyan) et anneau vert
   const ge=c.createLinearGradient(cx-R,cy-R,cx+R,cy+R);ge.addColorStop(0,'#2bb3a8');ge.addColorStop(.5,'#5fe6e0');ge.addColorStop(1,'#2a9fc0');
-  anneau(c,cx,cy+R*.02,R*1.0,R*1.02,0,ge,Math.max(1.2,R*.007),.9);
-  anneau(c,cx+R*.03,cy+R*.05,R*.81,R*.74,.05,'#36d98f',Math.max(1.5,R*.011),.95);
+  /* les anneaux tournent autour d'elle (plus vite quand elle parle) */
+  const va=fixe?0:t*(1+pa*1.2),r1=fixe?0:va*.22,r2=fixe?.05:.05-va*.17,ry2=fixe?R*.74:R*(.74+.1*Math.sin(va*.45)),ry1=fixe?R*1.02:R*(1.02-.1*Math.abs(Math.sin(va*.3)));
+  anneau(c,cx,cy+R*.02,R*1.0,ry1,r1,ge,Math.max(1.2,R*.007),.9);
+  anneau(c,cx+R*.03,cy+R*.05,R*.81,ry2,r2,'#36d98f',Math.max(1.5,R*.011),.95);
   // particules de la sphère
   const ay=o.angle===undefined?t*.35:o.angle,ca=Math.cos(ay),sa=Math.sin(ay),cb=Math.cos(.35),sb=Math.sin(.35),rs=R*.6*(1+bat*.07),L=[];
-  for(const p of PTS){let x=p[0]*ca+p[2]*sa,z=-p[0]*sa+p[2]*ca,y=p[1]*cb-z*sb;z=p[1]*sb+z*cb;L.push([cx+x*rs,cy+y*rs,z,p[3]])}
+  /* quand elle parle, la sphère se déforme comme dans l'appli (vagues qui suivent la voix) */
+  const amp=pa*(.05+.06*Math.abs(Math.sin(t*7.1))*Math.abs(Math.sin(t*3.0+1)));
+  for(const p of PTS){const w=1+amp*1.4*Math.sin(t*3.8+p[0]*5+p[1]*4+p[2]*6);let x=p[0]*w*ca+p[2]*w*sa,z=-p[0]*w*sa+p[2]*w*ca,y=p[1]*w*cb-z*sb;z=p[1]*w*sb+z*cb;L.push([cx+x*rs,cy+y*rs,z,p[3]])}
+  const pc0=mix([235,90,210],[80,190,255]),pc1=mix([20,60,20],[60,50,0]);
   L.sort((a,b)=>a[2]-b[2]);
   for(const q of L){const d=(q[2]+1)/2,s=Math.max(.6,R*(.006+.011*d)),a=.25+.75*d,tw=.8+.2*Math.sin(t*3+q[3]*20);
-    c.fillStyle=`rgba(${235+20*d|0},${90+60*d+bat*30|0},${210+20*d|0},${Math.min(1,a*tw+bat*.15).toFixed(3)})`;c.beginPath();c.arc(q[0],q[1],s,0,TAU);c.fill()}
+    c.fillStyle=`rgba(${Math.min(255,pc0[0]+pc1[0]*d)|0},${Math.min(255,pc0[1]+pc1[1]*d+bat*30)|0},${Math.min(255,pc0[2]+pc1[2]*d)|0},${Math.min(1,a*tw+bat*.15).toFixed(3)})`;c.beginPath();c.arc(q[0],q[1],s,0,TAU);c.fill()}
   // anneau incliné qui traverse la sphère
-  const rot=-.55+.04*Math.sin(t*.6);
+  const rot=fixe?-.55+.04*Math.sin(t*.6):-.55+va*.28;
   anneau(c,cx+R*.02,cy,R*.84,R*.42,rot,'#3ec9a0',Math.max(1.2,R*.008),.85);
   // noeuds lumineux qui tournent sur les anneaux
-  if(!o.fixe){const n1=surAnneau(cx+R*.03,cy+R*.05,R*.81,R*.74,.05,t*.5+2.6),n2=surAnneau(cx+R*.02,cy,R*.84,R*.42,rot,-t*.7+.4),n3=surAnneau(cx,cy+R*.02,R*1.0,R*1.02,0,t*.25-.3);
+  if(!o.fixe){const n1=surAnneau(cx+R*.03,cy+R*.05,R*.81,ry2,r2,t*.5+2.6),n2=surAnneau(cx+R*.02,cy,R*.84,R*.42,rot,-t*.7+.4),n3=surAnneau(cx,cy+R*.02,R*1.0,ry1,r1,t*.25-.3);
     noeud(c,n1[0],n1[1],R*.09);noeud(c,n2[0],n2[1],R*.08);noeud(c,n3[0],n3[1],R*.08)}
   else{noeud(c,cx-R*.72,cy-R*.32,R*.09);noeud(c,cx+R*.9,cy-R*.32,R*.08);noeud(c,cx-R*.41,cy+R*.62,R*.08)}
   // étoiles scintillantes
@@ -98,7 +106,7 @@ function intro(force){
     const enParole=audio?audioJoue():(parleMaintenant()||(s>=0&&s<MORCEAUX.length*PAS));niv+=((enParole?1:0)-niv)*.08;
     const bat=niv*battement(Math.max(0,s));
     BUL.filter(b=>b.z<.7).forEach(b=>bulle(b,t));
-    c.globalAlpha=app;dessiner(c,W/2,cy,R*(.7+.3*app)*(1+bat*.035),t,{angle:t*.3,bat});
+    c.globalAlpha=app;dessiner(c,W/2,cy,R*(.7+.3*app)*(1+bat*.035),t,{angle:t*.3,bat,parle:niv});
     titre(c,W/2,cy+R*1.38,Math.min(W*.11,52));c.globalAlpha=1;
     BUL.filter(b=>b.z>=.7).forEach(b=>bulle(b,t));
     sous.style.top=(cy+R*1.62)+'px';

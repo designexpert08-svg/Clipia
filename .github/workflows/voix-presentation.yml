@@ -1,0 +1,49 @@
+# Enregistre toute la présentation de Clipia (intro, diaporama, guide d'installation) avec une voix
+# humaine naturelle : Qwen3-TTS, modèles ouverts (Apache 2.0) qui tournent ici même, sans clé ni abonnement.
+# Se relance tout seul quand la liste des phrases (app/sons/voix/phrases.json) change.
+name: Voix de la présentation
+on:
+  workflow_dispatch:
+    inputs:
+      description:
+        description: "Description de la voix (en français ou en anglais)"
+        default: ""
+      seules:
+        description: "Seulement ces phrases (ids séparés par des virgules, vide = toutes)"
+        default: ""
+  push:
+    paths: ['app/sons/voix/phrases.json']
+permissions:
+  contents: write
+concurrency:
+  group: voix-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  enregistrer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Installer Qwen3-TTS (processeur seulement)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox >/dev/null
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -U qwen-tts soundfile
+      - name: Enregistrer les phrases
+        env:
+          DESCRIPTION: ${{ inputs.description }}
+          SEULES: ${{ inputs.seules }}
+        run: python .github/scripts/voix_presentation.py
+      - name: Garder les fichiers (écoute possible avant publication)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: voix-presentation, path: app/sons/, if-no-files-found: ignore }
+      - name: Mettre dans l'appli
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/sons app-plus/sons
+          git commit -m "Voix de la présentation enregistrée (Qwen3-TTS)" || { echo "Aucun changement"; exit 0; }
+          git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}"
