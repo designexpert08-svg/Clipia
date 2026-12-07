@@ -166,6 +166,7 @@ systeme=function(agent,prof,voix){
     const non=t.messages.filter(m=>m.pour===agent.nom&&!m.lu);non.forEach(m=>m.lu=true);if(non.length)sauverT(t);
     s+='\nÉQUIPE : '+E.agents.filter(a=>a.equipe==='startup'&&a.id!==agent.id).map(a=>a.nom+' ('+a.role.split(':')[0].trim()+')').join(', ')+'.';
     s+='\nTABLEAU : '+(t.prospects.length?t.prospects.length+' prospects — '+Object.entries(parS).map(([k,v])=>k+' : '+v).join(', '):'vide')+'.';
+    if(MAIL())s+='\nTON ADRESSE E-MAIL : '+adresseDe(agent.id)+' (signe tes mails avec elle ; toute l\'équipe partage la boîte '+MAIL()+').';
     const g=GROUPE().slice(-8);if(g.length)s+='\nGROUPE TEAM CLIPIA (derniers messages, la personne en fait partie) :\n'+g.map(m=>`- ${m.quand}, ${m.de} : ${m.texte.slice(0,300)}`).join('\n');
     if(non.length)s+='\nMESSAGES REÇUS DE TES COÉQUIPIERS :\n'+non.slice(-10).map(m=>`- ${m.quand}, de ${m.de} : ${m.texte}`).join('\n')}
   return s};
@@ -202,6 +203,21 @@ function remplir(r){const t=T(),agents=E.agents.filter(a=>a.equipe==='startup');
   r.querySelectorAll('[data-fiche]').forEach(c=>c.onclick=e=>{if(e.target.closest('[data-lien]'))return;if(window.ECRAN_EQUIPE){vueOuverte=false;fermerTout();ECRAN_EQUIPE.ouvrir('resultat',+c.dataset.fiche)}});
   const v=r.querySelector('#eqVider');if(v)v.onclick=()=>{if(v.dataset.ok){sauverT({n:0,prospects:[],messages:[]});remplir(r)}else{v.dataset.ok=1;v.textContent='Toucher encore pour confirmer'}}}
 function ouvrirTableau(){vueOuverte=true;libre('',r=>remplir(r))}
+/* --- adresses e-mail de l'équipe : une seule boîte, une variante par agent (nom+agent@…) --- */
+const MAIL=()=>M.lire('mailEquipe','');
+const FAUTES={'gmaim.com':'gmail.com','gmial.com':'gmail.com','gamil.com':'gmail.com','gmail.fr':'gmail.com','gmal.com':'gmail.com','gmail.con':'gmail.com','gnail.com':'gmail.com','hotmail.con':'hotmail.com'};
+function adresseDe(id,base){base=(base===undefined?MAIL():base).trim().toLowerCase();const m=base.match(/^([^@\s+]+)(?:\+[^@]*)?@([^@\s]+\.[a-z]{2,})$/);return m?`${m[1]}+${id}@${m[2]}`:''}
+function blocMail(){const b=MAIL(),agents=E.agents.filter(a=>a.equipe==='startup');
+  return `<details id="tcMail" style="margin:4px 0 10px"${b?'':' open'}><summary class="aide" style="cursor:pointer">📧 Adresses e-mail de l'équipe${b?' · '+esc(b):' · à régler'}</summary>
+  <p class="aide">Une seule boîte Gmail pour toute l'équipe : chaque agent signe avec sa variante et tous les mails arrivent dans cette boîte.</p>
+  <div class="rang" style="gap:6px"><input type="email" id="tcMailIn" style="flex:1" placeholder="adresse@gmail.com" value="${esc(b)}"><button class="btn" id="tcMailOk">Enregistrer</button></div>
+  <p class="aide" id="tcMailAv"></p>
+  ${b?`<div class="aide" style="line-height:1.7">${agents.map(a=>`<b>${esc(a.nom)}</b> : ${esc(adresseDe(a.id))}`).join('<br>')}</div>`:''}</details>`}
+function brancherMail(r){const i=r.querySelector('#tcMailIn'),av=r.querySelector('#tcMailAv');if(!i)return;
+  const verif=()=>{const v=i.value.trim().toLowerCase(),d=(v.split('@')[1]||'');av.innerHTML=FAUTES[d]?`⚠ « ${esc(d)} » : vouliez-vous dire <a href="#" id="tcMailFix" style="color:var(--cyan)">${FAUTES[d]}</a> ?`:'';const f=av.querySelector('#tcMailFix');if(f)f.onclick=e=>{e.preventDefault();i.value=v.replace(/@.*/,'@'+FAUTES[d]);verif()}};
+  i.oninput=verif;verif();
+  r.querySelector('#tcMailOk').onclick=()=>{const v=i.value.trim().toLowerCase();if(v&&!adresseDe('x',v)){toast('Adresse e-mail invalide.');return}M.ecrire('mailEquipe',v);toast(v?'Adresses de l\'équipe enregistrées.':'Adresse retirée.');remplirGroupe(r,true)}}
+
 /* --- vue du groupe --- */
 let groupeOuvert=false,groupeOcc=false;
 const moi=()=>(E.profil&&E.profil.prenom)||'Moi';
@@ -211,11 +227,12 @@ function bulle(m){const ag=E.agents.find(a=>a.equipe==='startup'&&a.nom===m.de),
   <div style="max-width:80%;background:${mien?'#29c7ff26':'#ffffff10'};border-radius:14px;padding:8px 11px"><b style="font-size:12px;color:${ag?esc(ag.yeux||'#fff'):'var(--cyan,#29c7ff)'}">${esc(m.de)}</b> <span class="aide" style="font-size:11px">${esc(m.quand)}</span><div style="white-space:pre-wrap;margin-top:2px">${esc(m.texte)}</div></div></div>`}
 function remplirGroupe(r,garder){const g=GROUPE(),agents=E.agents.filter(a=>a.equipe==='startup'),brouillon=garder&&r.querySelector('#tcTxt')?r.querySelector('#tcTxt').value:'';
   r.innerHTML=`<h2>💬 Team Clipia</h2><p class="aide" style="margin-top:0">Le groupe de l'équipe : ${agents.length} agents et toi. Écris « @Nom » pour t'adresser à un agent précis, sinon c'est Léo qui répond et répartit le travail.</p>
+  ${blocMail()}
   <div class="rang" style="gap:6px;flex-wrap:wrap;margin:6px 0 10px">${agents.map(a=>`<span class="choix" data-men="${esc(a.nom)}" title="${esc(a.role)}"><canvas data-av="${esc(a.id)}" style="width:22px;height:22px;vertical-align:middle;margin:-4px 4px -4px -4px"></canvas>${esc(a.nom)}</span>`).join('')}</div>
   <div id="tcFil" style="max-height:52vh;overflow:auto;padding-right:4px">${g.slice(-80).map(bulle).join('')||'<p class="aide">Aucun message pour l\'instant. Dis bonjour à l\'équipe !</p>'}${groupeOcc?'<p class="aide" id="tcOcc">✍️ L\'équipe écrit…</p>':''}</div>
   <div class="rang" style="gap:6px;margin-top:10px"><textarea id="tcTxt" rows="2" style="flex:1" placeholder="Message au groupe…">${esc(brouillon)}</textarea><button class="btn p" id="tcEnv">Envoyer</button></div>`;
   if(window.Avatars)r.querySelectorAll('canvas[data-av]').forEach(c=>{c.width=c.height=52;Avatars.attacher(c,c.dataset.av)});
-  const fil=r.querySelector('#tcFil');fil.scrollTop=fil.scrollHeight;const ta=r.querySelector('#tcTxt');
+  brancherMail(r);const fil=r.querySelector('#tcFil');fil.scrollTop=fil.scrollHeight;const ta=r.querySelector('#tcTxt');
   r.querySelectorAll('[data-men]').forEach(c=>c.onclick=()=>{ta.value='@'+c.dataset.men+' '+ta.value.replace(/^@\S+\s*/,'');ta.focus()});
   r.querySelector('#tcEnv').onclick=()=>{const t=ta.value.trim();if(!t)return;ta.value='';envoyerAuGroupe(t)}}
 async function envoyerAuGroupe(texte){ecrireGroupe(moi(),texte);
@@ -227,7 +244,7 @@ async function envoyerAuGroupe(texte){ecrireGroupe(moi(),texte);
   catch(e){ecrireGroupe('Clipia','Léo n\'a pas pu répondre : '+(e.message||e))}
   finally{groupeOcc=false;majGroupe()}}
 function ouvrirGroupe(){groupeOuvert=true;vueOuverte=false;libre('',r=>remplirGroupe(r))}
-window.EQUIPE={ouvrirTableau,majVue,ouvrirGroupe,ecrireGroupe,envoyerAuGroupe,groupe:GROUPE};
+window.EQUIPE={adresseDe,ouvrirTableau,majVue,ouvrirGroupe,ecrireGroupe,envoyerAuGroupe,groupe:GROUPE};
 if(window.OUTILS_PLUS){OUTILS_PLUS.push({id:'equipe',ico:'📋',nom:'Tableau de l\'équipe start-up',ouvrir:ouvrirTableau});OUTILS_PLUS.push({id:'team',ico:'💬',nom:'Groupe Team Clipia',ouvrir:ouvrirGroupe})}
 /* bouton dans l'onglet Agents, et emblème devant chaque nom */
 if(typeof majAgents==='function'){const _maj=majAgents;majAgents=function(){_maj.apply(this,arguments);const p=document.getElementById('pAgents');if(!p)return;
