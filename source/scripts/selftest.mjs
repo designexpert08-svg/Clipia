@@ -124,4 +124,52 @@ t('postes : instruction en direct lue une seule fois, fichier assaini', () => {
   t('vente : mode simulation sans compte Stripe', () => { assert.equal(sim.simulation, true); assert.equal(simAct.abonnement.acces, true); assert.equal(simAct.abonnement.simulation, true); });
   fs.rmSync(dos, { recursive: true, force: true });
 }
+const { creerTeam } = await import(new URL('../server/team.js', import.meta.url));
+{
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'clipia-team-'));
+  const mails = [];
+  const tm = creerTeam({ dossier, appareilProprietaire: (req) => req.headers.authorization === 'Bearer appaire', envoyerMail: async (m) => { mails.push(m); } });
+  const appel = async (methode, chemin, corps, entetes = {}) => {
+    const u = new URL('http://x/api/team' + chemin); let sortie = null;
+    const res = { writeHead(c, h) { sortie = { code: c, h }; }, end(b) { sortie.corps = b; } };
+    const json = (r, d, c = 200) => { sortie = { code: c, json: d }; };
+    await tm.routes({ method: methode, headers: entetes }, res, u.pathname, u, async () => corps || {}, json);
+    return sortie;
+  };
+  const r1 = await appel('POST', '/proprietaire', { email: 'Moi@Exemple.fr', nom: 'Moi', motDePasse: 'secret123' });
+  const r2 = await appel('POST', '/proprietaire', { email: 'moi@exemple.fr', nom: 'Moi', motDePasse: 'secret123' }, { authorization: 'Bearer appaire' });
+  const s1 = { 'x-clipia-session': r2.json.session };
+  const inv = await appel('POST', '/inviter', { emails: ['ami@exemple.fr'], serveur: 'https://clipia.exemple.fr' }, s1);
+  const code = inv.json.invitations[0].code;
+  const mauvais = await appel('POST', '/rejoindre', { code, email: 'autre@exemple.fr', nom: 'X', motDePasse: 'secret123' });
+  const rj = await appel('POST', '/rejoindre', { code, email: 'ami@exemple.fr', nom: 'Ami', motDePasse: 'motdepasse9' });
+  const s2 = { 'x-clipia-session': rj.json.session };
+  const encore = await appel('POST', '/rejoindre', { code, email: 'ami2@exemple.fr', nom: 'Y', motDePasse: 'secret123' });
+  const dm = 'dm:' + [r2.json.moi.id, rj.json.moi.id].sort().join(':');
+  const envoi = await appel('POST', '/messages', { canal: dm, texte: 'salut', fichier: { nom: '../plan.txt', mime: 'text/plain', b64: Buffer.from('bonjour').toString('base64') } }, s2);
+  const canaux = await appel('GET', '/canaux', null, s1);
+  const lu = await appel('GET', '/messages?canal=' + encodeURIComponent(dm), null, s1);
+  const fich = await appel('GET', '/fichiers/' + envoi.json.message.fichier.id, null, s1);
+  const esp = await appel('POST', '/espace', { nom: 'perso.txt', mime: 'text/plain', b64: Buffer.from('à moi').toString('base64') }, s2);
+  const vole = await appel('GET', '/fichiers/' + esp.json.fichier.id, null, s1);
+  const mauvaisMdp = await appel('POST', '/connexion', { email: 'ami@exemple.fr', motDePasse: 'faux1234' });
+  const bonMdp = await appel('POST', '/connexion', { email: 'AMI@exemple.fr', motDePasse: 'motdepasse9' });
+  const membreInvite = await appel('POST', '/inviter', { emails: ['z@exemple.fr'], serveur: 'https://clipia.exemple.fr' }, s2);
+  t('team : comptes, invitation, discussion, fichiers et espace privé', () => {
+    assert.equal(r1.code, 403, 'compte propriétaire sans appairage refusé');
+    assert.equal(r2.code, 200); assert.equal(r2.json.moi.email, 'moi@exemple.fr'); assert.equal(r2.json.moi.role, 'proprietaire');
+    assert.ok(!JSON.stringify(tm._donnees()).includes('secret123'), 'mot de passe jamais gardé en clair');
+    assert.ok(!JSON.stringify(tm._donnees()).includes(r2.json.session), 'jeton de session jamais gardé en clair');
+    assert.equal(mails.length, 1); assert.match(mails[0].texte, new RegExp(code));
+    assert.match(inv.json.invitations[0].lien, /#rejoindre=https%3A%2F%2Fclipia\.exemple\.fr&code=/);
+    assert.equal(mauvais.code, 403); assert.equal(rj.code, 200); assert.equal(encore.code, 404);
+    assert.equal(envoi.code, 200); assert.equal(envoi.json.message.fichier.nom, '.._plan.txt'.replace(/^\.+/, ''));
+    assert.equal(canaux.json.canaux.find((c) => c.canal === dm).nonLus, 1);
+    assert.equal(lu.json.messages.length, 1); assert.equal(fich.code, 200); assert.equal(String(fich.corps), 'bonjour');
+    assert.equal(vole.code, 404, 'l\'espace d\'un membre reste privé');
+    assert.equal(mauvaisMdp.code, 401); assert.equal(bonMdp.code, 200);
+    assert.equal(membreInvite.code, 403, 'seul le propriétaire invite');
+  });
+  tm._ecrire(); fs.rmSync(dossier, { recursive: true, force: true });
+}
 console.log(`\n${ok} vérifications réussies`);
