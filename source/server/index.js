@@ -69,6 +69,8 @@ import * as distant from './noyau/acces-distant.js';
 import { creerVitrine } from './vitrine.js';
 import { creerGmailAppli, envoyerSmtp, construireMime } from './gmail-appli.js';
 import { creerFacturation } from './facturation.js';
+import { creerTeam } from './team.js';
+import { creerVente } from './vente.js';
 import { creerDashboard } from './dashboard.js';
 import * as appareils from './noyau/appareils.js';
 import * as chatTel from './noyau/chat-telephone.js';
@@ -288,13 +290,32 @@ const facturation = creerFacturation({ dossier: DATA_DIR, envoyerMail: async ({ 
   if (!id.adresse || !id.motDePasse) throw new Error('Gmail n\'est pas relié au serveur (Réglages d\'envoi).');
   await envoyerSmtp(id, [a, copie].filter(Boolean), construireMime({ a, sujet, texte, pieces }));
 } });
+const team = creerTeam({
+  dossier: DATA_DIR,
+  appareilProprietaire: (req) => !distant.estDistant(req) || distant.jetonValide(req.headers.authorization),
+  envoyerMail: async ({ a, sujet, texte }) => {
+    const id = { adresse: vault.get('GMAIL_ADRESSE'), motDePasse: vault.get('GMAIL_MDP_APPLI') };
+    if (!id.adresse || !id.motDePasse) throw new Error('La boîte Gmail de Clipia n\'est pas connectée : partage le lien toi-même.');
+    await envoyerSmtp(id, a, construireMime({ a, sujet, texte }));
+  }
+});
+const vente = creerVente({ dossier: DATA_DIR,
+  cleStripe: () => vault.resolve('connector:stripe:id', 'STRIPE_SECRET_KEY'),
+  prixStripe: (nom) => env(nom, ''),
+  urlAppli: () => env('CLIPIA_URL_APPLI', 'https://designexpert08-svg.github.io/Clipia/app/'),
+  simulation: () => /^(1|true|oui|on)$/i.test(env('VENTE_SIMULATION', '')),
+  envoyerMail: async ({ a, sujet, texte }) => {
+    const id = { adresse: vault.get('GMAIL_ADRESSE'), motDePasse: vault.get('GMAIL_MDP_APPLI') };
+    if (!id.adresse || !id.motDePasse) throw new Error('L\'envoi d\'e-mails n\'est pas configuré sur le serveur.');
+    await envoyerSmtp(id, [a], construireMime({ a, sujet, texte }));
+  } });
 const dashboard = creerDashboard({ dossier: DATA_DIR, vault, activite, clients: () => facturation.base().clients });   // Dashboard Clipia X10 : vue de toutes les applis + réglages par prompt
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
   // CORS : utile pour le mode desktop/Android qui sert l'interface depuis un autre origine
   res.setHeader('access-control-allow-origin', env('CORS_ORIGIN', '*'));
-  res.setHeader('access-control-allow-headers', 'content-type, authorization, stripe-signature, x-clipia-ext');
+  res.setHeader('access-control-allow-headers', 'content-type, authorization, stripe-signature, x-clipia-ext, x-clipia-session');
   res.setHeader('access-control-allow-methods', 'GET,POST,PUT,DELETE,OPTIONS');
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   if (vitrine.publique(req, res, p, url)) return;   // maquettes envoyées aux prospects : publiques, isolées (CSP sandbox)
@@ -304,8 +325,9 @@ const server = http.createServer(async (req, res) => {
   // X7 — accès distant : tout ce qui ne vient pas de l'ordinateur lui-même n'atteint que le téléphone/MCP, avec jeton.
   if (!req.headers.authorization && url.searchParams.get('k')) req.headers.authorization = 'Bearer ' + url.searchParams.get('k');   // <img>/<video> ne peuvent pas envoyer d'en-tête
   const distantReq = distant.estDistant(req);
-  const webhookSigne = req.method !== 'OPTIONS' && (p === '/api/webhooks/whatsapp' || p === '/api/webhooks/slack');   // authentifiés par signature (Meta, Slack)
-  if (distantReq && !RESEAU && !distant.cheminTelephone(p) && !webhookSigne) { res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('Accès refusé : cette adresse ne donne accès qu\'à l\'appli téléphone de Clipia.'); }
+  const webhookSigne = req.method !== 'OPTIONS' && (p === '/api/webhooks/whatsapp' || p === '/api/webhooks/slack' || p === '/api/webhooks/stripe');   // authentifiés par signature (Meta, Slack, Stripe)
+  const ventePublique = p.startsWith('/api/vente/');   // abonnement à l'appli : public, chaque appareil a son jeton de licence
+  if (distantReq && !RESEAU && !distant.cheminTelephone(p) && !webhookSigne && !ventePublique) { res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('Accès refusé : cette adresse ne donne accès qu\'à l\'appli téléphone de Clipia.'); }
   if (distantReq && distant.cheminTelephone(p)) {
     if (!distant.actif()) { res.writeHead(404); return res.end('Accès téléphone désactivé.'); }
     if (p === '/telephone' || p === '/telephone/') return serveStatic(res, path.join(WEB, 'telephone.html'), req);
@@ -313,7 +335,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/telephone-icone.svg') { res.writeHead(200, { 'content-type': 'image/svg+xml' }); return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#070b16"/><defs><radialGradient id="g" cx=".35" cy=".3"><stop offset="0" stop-color="#e3dcff"/><stop offset=".5" stop-color="#7c5cff"/><stop offset="1" stop-color="#2a1a7a"/></radialGradient></defs><circle cx="256" cy="256" r="150" fill="url(#g)"/></svg>'); }
     if (p === '/telephone-sw.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end("self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('fetch',()=>{});"); }
     if (p === '/chat-pc.js') return serveStatic(res, path.join(WEB, 'chat-pc.js'), req);
-    if (p !== '/api/appairage/valider' && !distant.jetonValide(req.headers.authorization)) { res.writeHead(401, { 'content-type': 'application/json', 'www-authenticate': 'Bearer' }); return res.end(JSON.stringify({ erreur: 'Jeton manquant ou invalide.' })); }
+    if (p !== '/api/appairage/valider' && !p.startsWith('/api/team/') && !distant.jetonValide(req.headers.authorization)) { res.writeHead(401, { 'content-type': 'application/json', 'www-authenticate': 'Bearer' }); return res.end(JSON.stringify({ erreur: 'Jeton manquant ou invalide.' })); }
   }
   if (distant.cheminTelephone(p) && !distantReq) {
     if (p === '/telephone' || p === '/telephone/') return serveStatic(res, path.join(WEB, 'telephone.html'), req);
@@ -322,7 +344,16 @@ const server = http.createServer(async (req, res) => {
   }
   if (p.startsWith('/api/telephone/vitrine/') && await vitrine.telephone(req, res, p, jbody, json)) return;
   if (p.startsWith('/api/telephone/gmail/') && await gmailAppli(req, res, p, url, jbody, json)) return;
+  if (p.startsWith('/api/team/') && await team.routes(req, res, p, url, jbody, json)) return;   // comptes de la team : session propre à chaque membre
   if (p.startsWith('/api/telephone/facturation/') && await facturation.routes(req, res, p, url, jbody, json)) return;
+  if ((ventePublique || p === '/api/telephone/vente/abonnes') && await vente.routes(req, res, p, async r => { const b = await body(r, 20_000); return b.length ? JSON.parse(b.toString('utf8')) : {}; }, json)) return;
+  if (p === '/api/webhooks/stripe' && req.method === 'POST') {
+    try {
+      const evt = verifyWebhook((await body(req, 1_000_000)).toString('utf8'), req.headers['stripe-signature'] || '');
+      if (!vente.evenement(evt)) applyEvent(evt);
+      return json(res, { recu: true });
+    } catch (e) { return json(res, { erreur: e.message }, 400); }
+  }
   if (p.startsWith('/api/telephone/dashboard/') && await dashboard.routes(req, res, p, url, jbody, json)) return;
   if (RESEAU) {
     const ck = /(?:^|; )clipia_code=(\d+)/.exec(req.headers.cookie || '');
@@ -1700,12 +1731,7 @@ const server = http.createServer(async (req, res) => {
       if (!sub?.customerId) throw new Error('Aucun abonnement actif.');
       return json(res, await customerPortal({ customerId: sub.customerId }));
     }
-    if (p === '/api/webhooks/stripe' && req.method === 'POST') {
-      const raw = (await body(req)).toString('utf8');
-      const evt = verifyWebhook(raw, req.headers['stripe-signature'] || '');
-      applyEvent(evt);
-      return json(res, { recu: true });
-    }
+    // Le webhook Stripe (/api/webhooks/stripe) est traité plus haut, avec la vente de l'appli.
 
     // ─── ACTIVITÉ DES AGENTS (tableau de bord /agents) ─────────────────────
     if (p === '/agents' || p === '/agents/') return serveStatic(res, path.join(WEB, 'agents.html'), req);

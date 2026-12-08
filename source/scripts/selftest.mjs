@@ -83,7 +83,95 @@ t('postes : instruction en direct lue une seule fois, fichier assaini', () => {
   assert.ok(postes.cheminFichier('developpeur', f.fichier));
   assert.equal(postes.cheminFichier('developpeur', '../messages.json'), null);
 });
-
+const { creerTeam } = await import(new URL('../server/team.js', import.meta.url));
+{
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'clipia-team-'));
+  const mails = [];
+  const tm = creerTeam({ dossier, appareilProprietaire: (req) => req.headers.authorization === 'Bearer appaire', envoyerMail: async (m) => { mails.push(m); } });
+  const appel = async (methode, chemin, corps, entetes = {}) => {
+    const u = new URL('http://x/api/team' + chemin); let sortie = null;
+    const res = { writeHead(c, h) { sortie = { code: c, h }; }, end(b) { sortie.corps = b; } };
+    const json = (r, d, c = 200) => { sortie = { code: c, json: d }; };
+    await tm.routes({ method: methode, headers: entetes }, res, u.pathname, u, async () => corps || {}, json);
+    return sortie;
+  };
+  const r1 = await appel('POST', '/proprietaire', { email: 'Moi@Exemple.fr', nom: 'Moi', motDePasse: 'secret123' });
+  const r2 = await appel('POST', '/proprietaire', { email: 'moi@exemple.fr', nom: 'Moi', motDePasse: 'secret123' }, { authorization: 'Bearer appaire' });
+  const s1 = { 'x-clipia-session': r2.json.session };
+  const inv = await appel('POST', '/inviter', { emails: ['ami@exemple.fr'], serveur: 'https://clipia.exemple.fr' }, s1);
+  const code = inv.json.invitations[0].code;
+  const mauvais = await appel('POST', '/rejoindre', { code, email: 'autre@exemple.fr', nom: 'X', motDePasse: 'secret123' });
+  const rj = await appel('POST', '/rejoindre', { code, email: 'ami@exemple.fr', nom: 'Ami', motDePasse: 'motdepasse9' });
+  const s2 = { 'x-clipia-session': rj.json.session };
+  const encore = await appel('POST', '/rejoindre', { code, email: 'ami2@exemple.fr', nom: 'Y', motDePasse: 'secret123' });
+  const dm = 'dm:' + [r2.json.moi.id, rj.json.moi.id].sort().join(':');
+  const envoi = await appel('POST', '/messages', { canal: dm, texte: 'salut', fichier: { nom: '../plan.txt', mime: 'text/plain', b64: Buffer.from('bonjour').toString('base64') } }, s2);
+  const canaux = await appel('GET', '/canaux', null, s1);
+  const lu = await appel('GET', '/messages?canal=' + encodeURIComponent(dm), null, s1);
+  const fich = await appel('GET', '/fichiers/' + envoi.json.message.fichier.id, null, s1);
+  const esp = await appel('POST', '/espace', { nom: 'perso.txt', mime: 'text/plain', b64: Buffer.from('à moi').toString('base64') }, s2);
+  const vole = await appel('GET', '/fichiers/' + esp.json.fichier.id, null, s1);
+  const mauvaisMdp = await appel('POST', '/connexion', { email: 'ami@exemple.fr', motDePasse: 'faux1234' });
+  const bonMdp = await appel('POST', '/connexion', { email: 'AMI@exemple.fr', motDePasse: 'motdepasse9' });
+  const membreInvite = await appel('POST', '/inviter', { emails: ['z@exemple.fr'], serveur: 'https://clipia.exemple.fr' }, s2);
+  t('team : comptes, invitation, discussion, fichiers et espace privé', () => {
+    assert.equal(r1.code, 403, 'compte propriétaire sans appairage refusé');
+    assert.equal(r2.code, 200); assert.equal(r2.json.moi.email, 'moi@exemple.fr'); assert.equal(r2.json.moi.role, 'proprietaire');
+    assert.ok(!JSON.stringify(tm._donnees()).includes('secret123'), 'mot de passe jamais gardé en clair');
+    assert.ok(!JSON.stringify(tm._donnees()).includes(r2.json.session), 'jeton de session jamais gardé en clair');
+    assert.equal(mails.length, 1); assert.match(mails[0].texte, new RegExp(code));
+    assert.match(inv.json.invitations[0].lien, /#rejoindre=https%3A%2F%2Fclipia\.exemple\.fr&code=/);
+    assert.equal(mauvais.code, 403); assert.equal(rj.code, 200); assert.equal(encore.code, 404);
+    assert.equal(envoi.code, 200); assert.equal(envoi.json.message.fichier.nom, '.._plan.txt'.replace(/^\.+/, ''));
+    assert.equal(canaux.json.canaux.find((c) => c.canal === dm).nonLus, 1);
+    assert.equal(lu.json.messages.length, 1); assert.equal(fich.code, 200); assert.equal(String(fich.corps), 'bonjour');
+    assert.equal(vole.code, 404, 'l\'espace d\'un membre reste privé');
+    assert.equal(mauvaisMdp.code, 401); assert.equal(bonMdp.code, 200);
+    assert.equal(membreInvite.code, 403, 'seul le propriétaire invite');
+  });
+  tm._ecrire(); fs.rmSync(dossier, { recursive: true, force: true });
+}
+// Vente par abonnement : Stripe simulé (aucun appel réseau)
+{
+  const { creerVente } = await import(new URL('../server/vente.js', import.meta.url));
+  const dos = fs.mkdtempSync(path.join(os.tmpdir(), 'clipia-vente-'));
+  const appels = []; let cle = 'sk_test_x', mails = [];
+  const sub = { id: 'sub_1', customer: 'cus_1', status: 'trialing', trial_end: 2e9, current_period_end: 2e9, cancel_at_period_end: false, metadata: { clipia_formule: 'essai', clipia_email: 'a@b.fr' } };
+  const fetchFn = async (u, o) => { appels.push({ u, o }); const r = (j) => ({ ok: true, status: 200, json: async () => j });
+    if (u.endsWith('/checkout/sessions')) return r({ id: 'cs_test_abcdefgh', url: 'https://checkout.stripe.com/x' });
+    if (u.includes('/checkout/sessions/cs_test_abcdefgh')) return r({ status: 'complete', customer_details: { email: 'a@b.fr' }, subscription: sub });
+    if (u.includes('/billing_portal/sessions')) return r({ url: 'https://billing.stripe.com/p' });
+    return { ok: false, status: 404, json: async () => ({ error: { message: 'inconnu' } }) }; };
+  const v = creerVente({ dossier: dos, cleStripe: () => cle, urlAppli: () => 'https://exemple.fr/app/', fetchFn, envoyerMail: async (m) => mails.push(m) });
+  const c = await v.commander({ formule: 'essai', email: 'A@b.fr' });
+  const corps = new URLSearchParams(appels[0].o.body);
+  const act = await v.activer({ session: c.session });
+  const st = await v.statut({ jeton: act.jeton });
+  const inconnu = await v.statut({ jeton: 'faux' });
+  const d = await v.commander({ formule: 'direct', email: 'c@d.fr' }); const corps2 = new URLSearchParams(appels.at(-1).o.body);
+  await v.retrouver({ email: 'a@b.fr' }); const code = /: (\d{6})/.exec(mails[0]?.sujet || '')?.[1];
+  let refus = null; try { v.code({ email: 'a@b.fr', code: '000000' === code ? '111111' : '000000' }); } catch (e) { refus = e.message; }
+  const rec = v.code({ email: 'a@b.fr', code });
+  v.evenement({ type: 'customer.subscription.deleted', data: { object: { ...sub, status: 'canceled' } } });
+  const apres = await v.statut({ jeton: act.jeton });
+  cle = ''; const vs = creerVente({ dossier: dos, cleStripe: () => '', urlAppli: () => 'x', simulation: () => true, envoyerMail: async () => {} });
+  const sim = await vs.commander({ formule: 'direct', email: 'e@f.fr' }); const simAct = await vs.activer({ session: sim.session });
+  const fichier = fs.readFileSync(path.join(dos, 'vente', 'abonnes.json'), 'utf8');
+  t('vente : essai 7 jours puis 9,90 €, carte demandée dès l\'essai', () => {
+    assert.equal(corps.get('mode'), 'subscription'); assert.equal(corps.get('subscription_data[trial_period_days]'), '7');
+    assert.equal(corps.get('line_items[0][price_data][unit_amount]'), '990'); assert.equal(corps.get('payment_method_collection'), 'always');
+    assert.equal(corps.get('customer_email'), 'a@b.fr'); assert.match(corps.get('success_url'), /\{CHECKOUT_SESSION_ID\}/);
+  });
+  t('vente : formule directe à 5,90 € sans essai', () => { assert.equal(corps2.get('line_items[0][price_data][unit_amount]'), '590'); assert.equal(corps2.get('subscription_data[trial_period_days]'), null); assert.ok(d.url); });
+  t('vente : activation → jeton, statut, jeton inconnu refusé, résiliation suivie', () => {
+    assert.equal(act.jeton.length, 64); assert.equal(st.abonnement.acces, true); assert.equal(st.abonnement.statut, 'trialing');
+    assert.equal(inconnu.abonnement, null); assert.equal(apres.abonnement.acces, false);
+    assert.ok(!fichier.includes(act.jeton), 'le jeton ne doit pas être stocké en clair');
+  });
+  t('vente : retrouver par code e-mail (mauvais code refusé)', () => { assert.ok(code); assert.match(refus || '', /incorrect/); assert.equal(rec.jeton.length, 64); });
+  t('vente : mode simulation sans compte Stripe', () => { assert.equal(sim.simulation, true); assert.equal(simAct.abonnement.acces, true); assert.equal(simAct.abonnement.simulation, true); });
+  fs.rmSync(dos, { recursive: true, force: true });
+}
 // Dashboard Clipia X10 : synchro des applis, vue fusionnée, réglages par prompt (Claude simulé)
 const dash = await import(new URL('../server/dashboard.js', import.meta.url));
 t('dashboard : réglages vérifiés (liste fermée, bornes, cible existante)', () => {
