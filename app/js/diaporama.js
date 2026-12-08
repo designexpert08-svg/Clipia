@@ -1,8 +1,9 @@
 'use strict';
 /* Clipia X10 — diaporama de présentation, après l'intro et avant l'installation.
-   5 pages animées façon cinéma (photo de fond en lent travelling, profondeur de champ, grain,
+   6 pages animées façon cinéma (photo de fond en lent travelling, profondeur de champ, grain,
    vignettage, bandes) avec les agents animés au premier plan. Points en bas, glisser de droite
-   à gauche pour avancer ; Clipia lit chaque page à voix haute. La dernière mène à l'installation. */
+   à gauche pour avancer ; Clipia lit chaque page à voix haute. La dernière présente les formules
+   d'abonnement (voir abonnement.js) puis mène à l'installation. */
 (()=>{
 const TAU=Math.PI*2;
 const etat=()=>{try{return E}catch(e){return null}};
@@ -26,7 +27,10 @@ const PAGES=[
   photo:'cinematic film still, elegant wooden desk at golden hour, laptop showing financial charts, paper invoices, fountain pen, coffee cup, soft sunlight through window, shallow depth of field, 35mm, no text, no people',teinte:[46,196,182]},
  {k:'',t:'Une équipe d\'agents à votre service qui agissent à vos idées et à vos convictions',p:'',fin:true,
   dit:'Une équipe d\'agents à votre service, qui agissent à vos idées et à vos convictions.',
-  photo:'cinematic film still, futuristic city skyline at blue hour, violet and gold sky, glowing skyscrapers, light haze, anamorphic lens flare, 35mm, no text',teinte:[150,130,255]}
+  photo:'cinematic film still, futuristic city skyline at blue hour, violet and gold sky, glowing skyscrapers, light haze, anamorphic lens flare, 35mm, no text',teinte:[150,130,255]},
+ {k:'Abonnement',t:'Choisissez votre formule',p:'',offres:true,
+  dit:'Choisissez votre formule : sept jours offerts, puis neuf euros quatre-vingt-dix par mois. Ou cinq euros quatre-vingt-dix par mois, tout de suite, sans période d\'essai.',
+  photo:'cinematic film still, luxurious modern lounge at night, warm golden light, violet neon accents, city view through glass, shallow depth of field, bokeh, 35mm, no text, no people',teinte:[255,183,3]}
 ];
 const urlPhoto=(p,i)=>`https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=768&height=1344&model=flux&nologo=true&seed=${4100+i}`;
 
@@ -123,9 +127,19 @@ function scFinale(c,W,H,t,e){const cx=W/2,cy=H*.2,m=Math.min(W,H*.62);
   rangs.forEach((ids,r)=>ids.forEach((id,j)=>{const n=ids.length,u=(j+.5)/n-.5,x=cx+u*W*(r?.92:.74),y=cy+m*(r?.58:.4)+Math.abs(u)*u*0+u*u*m*(r?-.35:-.3)+Math.sin(t*1.5+j+r)*3;
     const kk=rebond((e-.5-(r*6+j)*.07)/.6);if(kk>0)av(c,id,x,y,m*(r?.15:.17)*kk,{parle:((t*.8+(r*6+j)*.37)%3)<.9})}));
   av(c,'clipia',cx,cy+Math.sin(t*1.2)*4,m*.4*rebond(e/.8),{parle:true})}
-const SCENES=[scSociete,scMusique,scVideo,scGestion,scFinale];
+function scOffres(c,W,H,t,e){const cx=W/2,cy=H*.16,m=Math.min(W,H*.62);
+  // halo doré qui tourne lentement derrière Clipia
+  c.save();c.globalCompositeOperation='lighter';for(let i=0;i<10;i++){const a=i/10*TAU-t*.06;c.fillStyle=`rgba(255,190,90,${.04*sortie(e/1.2)})`;c.beginPath();c.moveTo(cx,cy);c.arc(cx,cy,Math.max(W,H)*.7,a,a+.16);c.closePath();c.fill()}
+  const g=c.createRadialGradient(cx,cy,0,cx,cy,m*.32);g.addColorStop(0,'rgba(255,200,120,.35)');g.addColorStop(1,'rgba(255,200,120,0)');c.fillStyle=g;c.beginPath();c.arc(cx,cy,m*.32,0,TAU);c.fill();c.restore();
+  // petites étoiles qui montent
+  for(let i=0;i<14;i++){const u=(t*.12+i*.071)%1,x=W*(.06+((i*.37)%1)*.88)+Math.sin(t+i)*8,y=H*.36-u*H*.3;c.fillStyle=`rgba(255,${200+i*3},140,${Math.sin(u*Math.PI)*.7*sortie(e/1)})`;c.beginPath();c.arc(x,y,1.5+(i%3),0,TAU);c.fill()}
+  av(c,'clipia',cx,cy+Math.sin(t*1.2)*4,m*.3*rebond(e/.8),{parle:true})}
+const SCENES=[scSociete,scMusique,scVideo,scGestion,scFinale,scOffres];
 
 /* ── l'écran ─────────────────────────────────────────────────────── */
+/* la page des formules : cartes cliquables, le paiement s'ouvre par-dessus (abonnement.js) */
+const offresHtml=()=>{const A=window.Abonnement;const h=A&&A.cartes?A.cartes():'';
+  return `<div class="aboOffres">${h}</div><div class="note">Paiement sécurisé par carte bancaire · sans engagement</div>`};
 let ouvert=false;
 function lancer(){if(ouvert||document.getElementById('diapo'))return;ouvert=true;window.__clipiaDiapo=true;
   const d=document.createElement('div');d.id='diapo';
@@ -148,8 +162,13 @@ function lancer(){if(ouvert||document.getElementById('diapo'))return;ouvert=true
 #diapo .b.go{background:linear-gradient(135deg,#7c5cff,#b05cff);box-shadow:0 8px 30px rgba(124,92,255,.5)}
 #diapo .passer{position:absolute;top:calc(env(safe-area-inset-top) + 14px);right:16px;padding:8px 14px;font-size:13.5px}
 #diapo .son{position:absolute;top:calc(env(safe-area-inset-top) + 14px);left:16px;padding:8px 12px;font-size:13.5px}
+#diapo .pg.offres h2{font-size:clamp(22px,5.8vw,32px)}
+#diapo .pg.offres .aboOffres{max-width:440px;margin:4px auto 0;gap:10px}
+#diapo .pg.offres .aboOffre{background:rgba(10,12,40,.62);backdrop-filter:blur(8px);padding:12px 14px}
+#diapo .pg.offres .aboOffre .p{font-size:21px}
+#diapo .pg.offres .note{font:400 12px/1.4 system-ui,sans-serif;color:#a9afd6;margin-top:8px}
 #diapo .glisse{position:absolute;left:20px;bottom:calc(env(safe-area-inset-bottom) + 36px);font:400 12px system-ui;color:#a9afd6;letter-spacing:.12em;transition:opacity .6s}
-</style><canvas></canvas><div class="piste">${PAGES.map((p,i)=>`<div class="pg ${p.fin?'fin':''}" data-i="${i}">${p.k?`<div class="k">${p.k}</div>`:''}<h2>${p.t}</h2>${p.p?`<p>${p.p}</p>`:''}</div>`).join('')}</div>
+</style><canvas></canvas><div class="piste">${PAGES.map((p,i)=>`<div class="pg ${p.fin?'fin':''}${p.offres?' offres':''}" data-i="${i}">${p.k?`<div class="k">${p.k}</div>`:''}<h2>${p.t}</h2>${p.p?`<p>${p.p}</p>`:''}${p.offres?offresHtml():''}</div>`).join('')}</div>
 <div class="glisse">← Glissez</div>
 <button class="b son" aria-label="Voix">🔊</button><button class="b passer">Passer</button>
 <div class="bas"><button class="b prec" aria-label="Page précédente">‹</button><div class="points">${PAGES.map((_,i)=>`<button data-i="${i}" aria-label="Page ${i+1}"></button>`).join('')}</div><button class="b go suiv">Suivant ›</button></div>`;
@@ -207,6 +226,7 @@ function lancer(){if(ouvert||document.getElementById('diapo'))return;ouvert=true
       try{const E2=etat();if(E2&&!E2.profil.fait&&typeof assistant==='function'&&!document.querySelector('#assist.on'))assistant(0)}catch(e){}},800)}
   suiv.onclick=()=>cible>=PAGES.length-1?fermer():aller(cible+1);prec.onclick=()=>aller(cible-1);d.querySelector('.passer').onclick=fermer;
   pts.forEach(b=>b.onclick=()=>aller(+b.dataset.i));
+  d.querySelectorAll('[data-abo]').forEach(b=>b.onclick=()=>{try{window.Abonnement&&Abonnement.ouvrir(b.dataset.abo)}catch(e){}});
   const majSon=()=>son.textContent=voix?'🔊':'🔇';majSon();son.onclick=()=>{voix=!voix;memo.ecrire('diapoVoix',voix);majSon();if(voix)parle(PAGES[cible].dit);else parle('')};
   // glisser de droite à gauche (et retour)
   d.addEventListener('pointerdown',ev=>{if(ev.target.closest('button'))return;glisseX=ev.clientX;glisseT=performance.now();decal=0;cible=Math.round(pos);try{d.setPointerCapture(ev.pointerId)}catch(e){}});

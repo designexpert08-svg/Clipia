@@ -19,6 +19,7 @@ const COQUILLE = [
   './js/securite.js',
   './js/tuto-mail.js',
   './js/intro.js',
+  './js/abonnement.js',
   './js/diaporama.js',
   './js/systeme.js',
   './js/social.js',

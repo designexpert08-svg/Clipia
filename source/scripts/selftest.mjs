@@ -83,6 +83,47 @@ t('postes : instruction en direct lue une seule fois, fichier assaini', () => {
   assert.ok(postes.cheminFichier('developpeur', f.fichier));
   assert.equal(postes.cheminFichier('developpeur', '../messages.json'), null);
 });
+// Vente par abonnement : Stripe simulé (aucun appel réseau)
+{
+  const { creerVente } = await import(new URL('../server/vente.js', import.meta.url));
+  const dos = fs.mkdtempSync(path.join(os.tmpdir(), 'clipia-vente-'));
+  const appels = []; let cle = 'sk_test_x', mails = [];
+  const sub = { id: 'sub_1', customer: 'cus_1', status: 'trialing', trial_end: 2e9, current_period_end: 2e9, cancel_at_period_end: false, metadata: { clipia_formule: 'essai', clipia_email: 'a@b.fr' } };
+  const fetchFn = async (u, o) => { appels.push({ u, o }); const r = (j) => ({ ok: true, status: 200, json: async () => j });
+    if (u.endsWith('/checkout/sessions')) return r({ id: 'cs_test_abcdefgh', url: 'https://checkout.stripe.com/x' });
+    if (u.includes('/checkout/sessions/cs_test_abcdefgh')) return r({ status: 'complete', customer_details: { email: 'a@b.fr' }, subscription: sub });
+    if (u.includes('/billing_portal/sessions')) return r({ url: 'https://billing.stripe.com/p' });
+    return { ok: false, status: 404, json: async () => ({ error: { message: 'inconnu' } }) }; };
+  const v = creerVente({ dossier: dos, cleStripe: () => cle, urlAppli: () => 'https://exemple.fr/app/', fetchFn, envoyerMail: async (m) => mails.push(m) });
+  const c = await v.commander({ formule: 'essai', email: 'A@b.fr' });
+  const corps = new URLSearchParams(appels[0].o.body);
+  const act = await v.activer({ session: c.session });
+  const st = await v.statut({ jeton: act.jeton });
+  const inconnu = await v.statut({ jeton: 'faux' });
+  const d = await v.commander({ formule: 'direct', email: 'c@d.fr' }); const corps2 = new URLSearchParams(appels.at(-1).o.body);
+  await v.retrouver({ email: 'a@b.fr' }); const code = /: (\d{6})/.exec(mails[0]?.sujet || '')?.[1];
+  let refus = null; try { v.code({ email: 'a@b.fr', code: '000000' === code ? '111111' : '000000' }); } catch (e) { refus = e.message; }
+  const rec = v.code({ email: 'a@b.fr', code });
+  v.evenement({ type: 'customer.subscription.deleted', data: { object: { ...sub, status: 'canceled' } } });
+  const apres = await v.statut({ jeton: act.jeton });
+  cle = ''; const vs = creerVente({ dossier: dos, cleStripe: () => '', urlAppli: () => 'x', simulation: () => true, envoyerMail: async () => {} });
+  const sim = await vs.commander({ formule: 'direct', email: 'e@f.fr' }); const simAct = await vs.activer({ session: sim.session });
+  const fichier = fs.readFileSync(path.join(dos, 'vente', 'abonnes.json'), 'utf8');
+  t('vente : essai 7 jours puis 9,90 €, carte demandée dès l\'essai', () => {
+    assert.equal(corps.get('mode'), 'subscription'); assert.equal(corps.get('subscription_data[trial_period_days]'), '7');
+    assert.equal(corps.get('line_items[0][price_data][unit_amount]'), '990'); assert.equal(corps.get('payment_method_collection'), 'always');
+    assert.equal(corps.get('customer_email'), 'a@b.fr'); assert.match(corps.get('success_url'), /\{CHECKOUT_SESSION_ID\}/);
+  });
+  t('vente : formule directe à 5,90 € sans essai', () => { assert.equal(corps2.get('line_items[0][price_data][unit_amount]'), '590'); assert.equal(corps2.get('subscription_data[trial_period_days]'), null); assert.ok(d.url); });
+  t('vente : activation → jeton, statut, jeton inconnu refusé, résiliation suivie', () => {
+    assert.equal(act.jeton.length, 64); assert.equal(st.abonnement.acces, true); assert.equal(st.abonnement.statut, 'trialing');
+    assert.equal(inconnu.abonnement, null); assert.equal(apres.abonnement.acces, false);
+    assert.ok(!fichier.includes(act.jeton), 'le jeton ne doit pas être stocké en clair');
+  });
+  t('vente : retrouver par code e-mail (mauvais code refusé)', () => { assert.ok(code); assert.match(refus || '', /incorrect/); assert.equal(rec.jeton.length, 64); });
+  t('vente : mode simulation sans compte Stripe', () => { assert.equal(sim.simulation, true); assert.equal(simAct.abonnement.acces, true); assert.equal(simAct.abonnement.simulation, true); });
+  fs.rmSync(dos, { recursive: true, force: true });
+}
 const { creerTeam } = await import(new URL('../server/team.js', import.meta.url));
 {
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'clipia-team-'));
