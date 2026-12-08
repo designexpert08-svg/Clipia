@@ -167,5 +167,5 @@ export function creerFacturation({ dossier, envoyerMail }) {
     } catch (e) { json(res, { erreur: e.message || String(e) }, 400); return true; }
     return false;
   }
-  return { routes, paiementConfirme, config };
+  return { routes, paiementConfirme, config, base };
 }
