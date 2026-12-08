@@ -105,7 +105,25 @@ function intro(force){
     for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const u=(xx/w-.5)*2,v=(yy/h-.5)*2,e=Math.hypot(u,v),a=(1-lisse((e-.72)/.28))*lisse(yy/h/.06)*lisse((1-yy/h)/.12)*lisse(xx/w/.05)*lisse((1-xx/w)/.05),k=(yy*w+xx)*4;d[k+3]=Math.round(a*255)}
     x.putImageData(im,0,0);return MASQ[n]=cv}
   if(V){V.charger('profil');V.charger('tq')}
+  /* la vraie vidéo de Clipia qui tourne la tête (sans son) ; repli : fondu entre les trois photos */
+  let vid=null,vidEtat='ko',vidCv=null,vidMasque=null;
+  if(V&&V.VID){vidEtat='attente';vid=document.createElement('video');vid.muted=true;vid.playsInline=true;vid.setAttribute('playsinline','');vid.preload='auto';vid.src=V.VID.src;
+    vid.addEventListener('playing',()=>{if(vidEtat==='attente')vidEtat='joue'});vid.addEventListener('ended',()=>{vidEtat='fini'});vid.addEventListener('error',()=>{if(vidEtat!=='fini')vidEtat='ko'});
+    setTimeout(()=>{if(vidEtat==='attente'){vidEtat='ko';try{vid.pause()}catch(e){}}},2500);
+    setTimeout(()=>{try{const p=vid.play();if(p&&p.catch)p.catch(()=>{vidEtat='ko'})}catch(e){vidEtat='ko'}},250)}
+  function masqueVideo(){if(vidMasque)return vidMasque;const Q=V.VID,w=Q.w,h=Q.h,cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d'),im=x.createImageData(w,h),d=im.data;
+    for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const ox=(Q.s*(xx-Q.cx)+540.5)/1080,oy=(Q.s*(yy-Q.cy)+230)/606,e=Math.hypot((ox-.5)*2,(oy-.5)*2);
+      const a=ox<0||ox>1||oy<0||oy>1?0:(1-lisse((e-.72)/.28))*lisse(oy/.06)*lisse((1-oy)/.12)*lisse(ox/.05)*lisse((1-ox)/.05),k=(yy*w+xx)*4;d[k]=d[k+1]=d[k+2]=255;d[k+3]=Math.round(a*255)}
+    x.putImageData(im,0,0);return vidMasque=cv}
   function clipia(t,now,app){const k=Math.min(W/430,H*.6/606),X=W/2,Y=H*.38,rot=lisse((t-1.5)/3.2),A=V.ALIGNE;
+    if(vidEtat==='joue'||vidEtat==='fini'){const Q=V.VID,an=V.L.ancre;
+      if(vidEtat==='joue'&&vid.readyState>=2){if(!vidCv){vidCv=document.createElement('canvas');vidCv.width=Q.w;vidCv.height=Q.h}const vx=vidCv.getContext('2d');
+        vx.globalCompositeOperation='source-over';vx.clearRect(0,0,Q.w,Q.h);vx.drawImage(vid,0,0,Q.w,Q.h);vx.globalCompositeOperation='destination-in';vx.drawImage(masqueVideo(),0,0);
+        c.save();c.globalAlpha=app;c.drawImage(vidCv,X+(Q.s*(0-Q.cx)+540.5-an[0])*k,Y+(Q.s*(0-Q.cy)+230-an[1])*k,Q.w*Q.s*k,Q.h*Q.s*k);c.restore();
+        /* pendant le gros plan, rien ne passe devant son visage ; les sphères et les auréoles arrivent avec le plan large */
+        const large=vid.currentTime>=3.9;V.dessiner(c,X,Y,k,now,{crop:[0,0,1080,606],orbes:large?14:0,aureoles:large,fluide:3,alpha:0,vig:.72})}
+      else V.dessiner(c,X,Y,k,now,{crop:[0,0,1080,606],orbes:14,fluide:3,alpha:app,vig:.72});
+      return Y+330*k}
     const couche=(n,al,dx,sx)=>{if(al<=.01)return;const m=masque(n);if(!m)return;const s=k*A.face.d/A[n].d,a=A[n].ancre;
       c.save();c.globalAlpha=al*app;c.translate(X+dx*k,Y);c.scale(sx,1);c.drawImage(m,-a[0]*s,-a[1]*s,m.width*s,m.height*s);c.restore()};
     const a1=1-lisse(rot/.5),a2=rot<.5?lisse(rot/.5):1-lisse((rot-.5)/.5),a3=lisse((rot-.5)/.5);
@@ -145,7 +163,11 @@ function intro(force){
   function fermer(){if(fini)return;fini=true;try{if(audio)audio.pause()}catch(e){}try{if(typeof stopParole==='function')stopParole();else if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}
     d.style.opacity='0';setTimeout(()=>d.remove(),750)}
   // elle se présente une fois apparue ; dans un navigateur la voix peut demander un premier toucher
-  setTimeout(()=>{dire();setTimeout(()=>{if(!fini&&!enAttente&&!audio&&!parleMaintenant()&&!(etat()&&etat().voixActive===false)&&!window.ClipiaAndroid){aParle=false;parleDepuis=0;sous.textContent='';aide.textContent='Touchez pour m’écouter'}},1500)},window.ClipiaVisage?4900:1800);
+  const go=()=>{dire();setTimeout(()=>{if(!fini&&!enAttente&&!audio&&!parleMaintenant()&&!(etat()&&etat().voixActive===false)&&!window.ClipiaAndroid){aParle=false;parleDepuis=0;sous.textContent='';aide.textContent='Touchez pour m’écouter'}},1500)};
+  /* elle parle en même temps que la vidéo (sa bouche bouge dès 0,45 s) ; sans vidéo, après le fondu des photos */
+  if(window.ClipiaVisage){let parti=false;const att=setInterval(()=>{if(fini||parti){clearInterval(att);return}const t=(performance.now()-debut)/1000;
+    if((vidEtat==='joue'&&vid.currentTime>=.45)||vidEtat==='fini'||(vidEtat==='ko'&&t>=4.9)){parti=true;clearInterval(att);go()}},80)}
+  else setTimeout(go,1800);
   d.addEventListener('click',()=>{if(!aParle&&aide.textContent!=='Touchez pour passer'){aide.textContent='Touchez pour passer';dire();return}fermer()});
   setTimeout(fermer,22000);
 }
