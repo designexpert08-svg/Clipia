@@ -25,6 +25,7 @@ const COQUILLE = [
   './js/google.js',
   './js/kodi.js',
   './js/equipe.js',
+  './js/projets.js',
   './js/discussion.js',
   './js/prospection.js',
   './js/machines.js',
