@@ -252,13 +252,14 @@ function sphereOrange(c,x,y,R,vis,ts,niv){
   /* elle bouge dans tous les sens, sans quitter le torse */
   x+=(Math.sin(ts*2.3)*.18+Math.sin(ts*5.1)*.08)*R;y+=(Math.cos(ts*1.9)*.14+Math.sin(ts*4.3)*.07)*R;
   c.save();c.globalAlpha=sc;c.globalCompositeOperation='lighter';
-  const g=c.createRadialGradient(x,y,R*.1,x,y,R*2.4);g.addColorStop(0,'rgba(255,150,70,.55)');g.addColorStop(.45,'rgba(255,110,60,.18)');g.addColorStop(1,'rgba(255,90,40,0)');c.fillStyle=g;c.beginPath();c.arc(x,y,R*2.4,0,TAU);c.fill();
+  const g=c.createRadialGradient(x,y,R*.1,x,y,R*2.4);const pu=.5+.5*Math.sin(ts*3.1);g.addColorStop(0,`rgba(255,${120+pu*80|0},40,.6)`);g.addColorStop(.45,`rgba(255,${60+pu*50|0},30,.22)`);g.addColorStop(1,'rgba(230,30,20,0)');c.fillStyle=g;c.beginPath();c.arc(x,y,R*2.4,0,TAU);c.fill();
   const ay=ts*1.6,ca=Math.cos(ay),sa=Math.sin(ay),cb=Math.cos(ts*.7),sb=Math.sin(ts*.7);
   const D=LOB.map((l,k)=>{const a=l.a+ts*l.v,b=l.b+.5*Math.sin(ts*1.3+l.p);return[Math.sin(b)*Math.cos(a),Math.cos(b),Math.sin(b)*Math.sin(a),Math.max(0,Math.sin(ts*(6+k)+l.p))*(.35+niv)]});
   const out=PO.map(p=>{let w=1+.05*Math.sin(ts*4+p[0]*5+p[1]*4);for(const d of D){const q=p[0]*d[0]+p[1]*d[1]+p[2]*d[2];if(q>0)w+=Math.pow(q,12)*d[3]*.9}
     const x0=p[0]*w,y0=p[1]*w,z0=p[2]*w,xx=x0*ca+z0*sa,zz=-x0*sa+z0*ca;return[xx,y0*cb-zz*sb,y0*sb+zz*cb,p[3]]}).sort((a,b)=>a[2]-b[2]);
-  for(const p of out){const l=(p[2]+1)/2;c.fillStyle=`rgba(255,${130+l*90|0},${60+l*60|0},${.25+l*.7})`;c.beginPath();c.arc(x+p[0]*R,y+p[1]*R,Math.max(.6,(.8+p[3])*R*.035*(.6+l)),0,TAU);c.fill()}
-  [[.35,.5],[.25,-.9]].forEach((q,k)=>{c.save();c.translate(x,y);c.rotate(ts*(k?-1.2:1)+q[1]);c.scale(1,q[0]);c.strokeStyle='rgba(255,170,90,.55)';c.lineWidth=1.4;c.beginPath();c.arc(0,0,R*(1.3+k*.12),0,TAU);c.stroke();c.restore()});
+  /* rouge → orange → un peu de jaune, qui ondule en permanence */
+  for(const p of out){const l=(p[2]+1)/2,h=Math.max(0,Math.min(52,22+24*Math.sin(ts*2.2+p[3]*6.28+p[1]*2)+l*8));c.fillStyle=`hsla(${h|0},100%,${50+l*14|0}%,${.3+l*.7})`;c.beginPath();c.arc(x+p[0]*R,y+p[1]*R,Math.max(.6,(.8+p[3])*R*.035*(.6+l)),0,TAU);c.fill()}
+  [[.35,.5],[.25,-.9]].forEach((q,k)=>{c.save();c.translate(x,y);c.rotate(ts*(k?-1.2:1)+q[1]);c.scale(1,q[0]);c.strokeStyle=k?'rgba(255,90,50,.55)':'rgba(255,200,80,.55)';c.lineWidth=1.4;c.beginPath();c.arc(0,0,R*(1.3+k*.12),0,TAU);c.stroke();c.restore()});
   c.restore()}
 
 /* repli sans WebGL : l'image fixe, et une bouche qui s'ouvre par-dessus */
