@@ -40,6 +40,8 @@ const COQUILLE = [
   './js/clipia-visage.js',
   './js/team.js',
   './img/clipia-face.jpg',
+  './img/clipia-face-hd.jpg',
+  './img/clipia-intro.mp4',
   './img/clipia-profil.jpg',
   './img/clipia-troisquarts.jpg',
   './pair.html',

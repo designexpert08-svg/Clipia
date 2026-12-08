@@ -38,11 +38,27 @@ torch.set_num_threads(os.cpu_count() or 4)
 OPTS = dict(device_map="cpu", dtype=torch.float32)
 
 
-def mp3(wav, sr, dest):
+# Toutes les phrases au même rythme posé (syllabes par seconde) : elle ne s'emballe jamais.
+RYTHME = float(os.environ.get("RYTHME") or 4.6)
+
+
+def syllabes(texte):
+    import re
+    import unicodedata
+    t = "".join(c for c in unicodedata.normalize("NFD", texte.lower()) if unicodedata.category(c) != "Mn")
+    return len(re.findall(r"[aeiouy]+", t))
+
+
+def mp3(wav, sr, dest, texte=""):
     tmp = dest.with_suffix(".wav")
     sf.write(tmp, wav, sr)
+    duree = len(wav) / sr
+    r = syllabes(texte) / duree if texte and duree > 0 else RYTHME
+    if duree < 2:
+        r = max(r, 5.0)
+    tempo = min(1.05, max(0.78, RYTHME / r))
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(tmp), "-af",
-                    "silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse,loudnorm=I=-16:TP=-1.5",
+                    f"silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse,atempo={tempo:.4f},loudnorm=I=-16:TP=-1.5",
                     "-ar", "24000", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "64k", str(dest)], check=True)
     tmp.unlink()
 
@@ -50,7 +66,9 @@ def mp3(wav, sr, dest):
 t0 = time.time()
 print(f"[voix] {len(PHRASES)} phrases à enregistrer", flush=True)
 ref = VOIX / "_reference.wav"
-modele = Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign", **OPTS)
+# Voix imposée : si app/sons/voix/reference-voix.wav existe (avec, si possible, son texte exact dans
+# reference-voix.txt), on clone cette voix au lieu d'en inventer une avec VoiceDesign.
+IMPOSEE = VOIX / "reference-voix.wav"
 
 
 def hauteur(wav, sr):
@@ -62,6 +80,13 @@ def hauteur(wav, sr):
 
 
 meilleure = None
+if IMPOSEE.exists():
+    ESSAIS = 0
+    shutil.copy(IMPOSEE, ref)
+    texte_ref = (VOIX / "reference-voix.txt").read_text(encoding="utf-8").strip() if (VOIX / "reference-voix.txt").exists() else ""
+    print(f"[voix] voix imposée : {IMPOSEE.name} ({'avec' if texte_ref else 'sans'} texte)", flush=True)
+else:
+    modele = Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign", **OPTS)
 for essai in range(1, ESSAIS + 1):
     wavs, sr = modele.generate_voice_design(text=REFERENCE, language=LANGUE, instruct=DESCRIPTION)
     h = hauteur(wavs[0], sr)
@@ -70,26 +95,28 @@ for essai in range(1, ESSAIS + 1):
         meilleure = (h, wavs[0], sr)
     if HAUTEUR_MIN <= h <= HAUTEUR_MAX:
         break
-h, wav, sr = meilleure
-if not HAUTEUR_MIN <= h <= HAUTEUR_MAX:
-    sys.exit(f"[voix] aucune voix de femme adulte trouvée (meilleure : {h:.0f} Hz) : rien n'est remplacé")
-sf.write(ref, wav, sr)
-print(f"[voix] voix choisie : {h:.0f} Hz, créée en {time.time() - t0:.0f} s", flush=True)
-del modele
-gc.collect()
+if not IMPOSEE.exists():
+    h, wav, sr = meilleure
+    if not HAUTEUR_MIN <= h <= HAUTEUR_MAX:
+        sys.exit(f"[voix] aucune voix de femme adulte trouvée (meilleure : {h:.0f} Hz) : rien n'est remplacé")
+    sf.write(ref, wav, sr)
+    texte_ref = REFERENCE
+    print(f"[voix] voix choisie : {h:.0f} Hz, créée en {time.time() - t0:.0f} s", flush=True)
+    del modele
+    gc.collect()
 
 modele = Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-Base", **OPTS)
-invite = modele.create_voice_clone_prompt(ref_audio=str(ref), ref_text=REFERENCE, x_vector_only_mode=False)
+invite = modele.create_voice_clone_prompt(ref_audio=str(ref), ref_text=texte_ref or None, x_vector_only_mode=not texte_ref)
 pretes = []
 for p in PHRASES:
     t1 = time.time()
     try:
         wavs, sr = modele.generate_voice_clone(text=p["texte"], language=LANGUE, voice_clone_prompt=invite)
         hp = hauteur(wavs[0], sr)
-        if hp > HAUTEUR_MAX + 35:   # la phrase a dérivé vers une voix trop aiguë : on réessaie une fois
+        if hp > HAUTEUR_MAX + 35 and not IMPOSEE.exists():   # la phrase a dérivé vers une voix trop aiguë : on réessaie une fois
             wavs, sr = modele.generate_voice_clone(text=p["texte"], language=LANGUE, voice_clone_prompt=invite)
             hp = hauteur(wavs[0], sr)
-        mp3(wavs[0], sr, VOIX / f"{p['id']}.mp3")
+        mp3(wavs[0], sr, VOIX / f"{p['id']}.mp3", p["texte"])
         pretes.append(p["id"])
         print(f"[voix] {p['id']} : {time.time() - t1:.0f} s, {hp:.0f} Hz", flush=True)
     except Exception as e:  # noqa: BLE001 - une phrase ratée garde la voix du téléphone
