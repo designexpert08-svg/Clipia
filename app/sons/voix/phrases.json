@@ -122,5 +122,9 @@
  {
   "id": "tuto-mail",
   "texte": "Crée maintenant l'adresse e-mail de ton équipe : une seule boîte Gmail, que les huit agents partageront."
+ },
+ {
+  "id": "ecoute",
+  "texte": "Je t'écoute."
  }
 ]
