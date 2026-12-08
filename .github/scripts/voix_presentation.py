@@ -40,6 +40,8 @@ OPTS = dict(device_map="cpu", dtype=torch.float32)
 
 # Toutes les phrases au même rythme posé (syllabes par seconde) : elle ne s'emballe jamais.
 RYTHME = float(os.environ.get("RYTHME") or 4.6)
+# Voix un peu plus grave, de femme mûre (1 = hauteur d'origine).
+GRAVE = float(os.environ.get("GRAVE") or 0.93)
 
 
 def syllabes(texte):
@@ -58,7 +60,7 @@ def mp3(wav, sr, dest, texte=""):
         r = max(r, 5.0)
     tempo = min(1.05, max(0.78, RYTHME / r))
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(tmp), "-af",
-                    f"silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse,atempo={tempo:.4f},loudnorm=I=-16:TP=-1.5",
+                    f"silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse,asetrate={sr * GRAVE:.0f},aresample={sr},atempo={tempo / GRAVE:.4f},loudnorm=I=-16:TP=-1.5",
                     "-ar", "24000", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "64k", str(dest)], check=True)
     tmp.unlink()
 
