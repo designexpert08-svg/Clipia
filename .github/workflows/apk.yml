@@ -114,7 +114,7 @@ jobs:
           SOURCE=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)
           test -n "$SOURCE"
           VERSION=$(grep -oP 'versionName\s+"\K[^"]+' android/app/build.gradle)
-          NOM="Clipia-${VERSION}.apk"
+          NOM="Clipia-X10-Ultra-${VERSION}.apk"
           mkdir -p telechargements
           cp "$SOURCE" "telechargements/$NOM"
 
@@ -147,8 +147,8 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$F" --clobber
           else
-            gh release create "$TAG" "$F" --target "$GITHUB_SHA" --title "Clipia Android ${{ steps.apk.outputs.version }}" \
-              --notes "Application Android de Clipia X10 (${{ steps.apk.outputs.taille }}). SHA-256 : ${{ steps.apk.outputs.somme }}. Signature permanente : ${{ steps.cle.outputs.permanente }}."
+            gh release create "$TAG" "$F" --target "$GITHUB_SHA" --title "Clipia X10 Ultra ${{ steps.apk.outputs.version }}" \
+              --notes "Application Android Clipia X10 Ultra (${{ steps.apk.outputs.taille }}). SHA-256 : ${{ steps.apk.outputs.somme }}. Signature permanente : ${{ steps.cle.outputs.permanente }}."
           fi
 
       - name: Joindre la cle temporaire pour pouvoir la conserver
