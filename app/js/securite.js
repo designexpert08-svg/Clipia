@@ -1,5 +1,5 @@
 'use strict';
-/* Clipia X10 — sécurité à l'ouverture : identifiant + mot de passe, et empreinte digitale ou visage.
+/* Clipia X10 — sécurité à l'ouverture : adresse e-mail + mot de passe, et empreinte digitale ou visage.
    Créée à la dernière étape de l'installation, expliquée à la voix par Clipia.
    Le mot de passe n'est jamais gardé : seule son empreinte PBKDF2 (210 000 tours, sel aléatoire) l'est.
    Un code de secours, à noter sur papier, permet de choisir un nouveau mot de passe en cas d'oubli. */
@@ -65,7 +65,7 @@ function afficherVerrou(raison){
   const d=document.createElement('div');d.id='verrou';
   d.innerHTML=`<img class="vl" src="icones/clipia-192.png" alt=""><h1>${salut()}${prenom()?' '+esc(prenom()):''}</h1><p>${raison==='retour'?'Clipia s\'est verrouillée pendant ton absence.':'Clipia est protégée.'}</p>
   ${v.bio?'<button class="bio" id="vrBio" type="button">👆 Ouvrir avec mon empreinte</button>':''}
-  <form id="vrForm" autocomplete="on"><input id="vrId" type="text" placeholder="Identifiant" autocomplete="username" autocapitalize="none" spellcheck="false"><input id="vrMdp" type="password" placeholder="Mot de passe" autocomplete="current-password"><div class="err" id="vrErr"></div><button type="submit">Ouvrir Clipia</button></form>
+  <form id="vrForm" autocomplete="on"><input id="vrId" type="text" inputmode="email" placeholder="Adresse e-mail" autocomplete="username" autocapitalize="none" spellcheck="false"><input id="vrMdp" type="password" placeholder="Mot de passe" autocomplete="current-password"><div class="err" id="vrErr"></div><button type="submit">Ouvrir Clipia</button></form>
   <a id="vrOubli">Mot de passe oublié ?</a>`;
   document.body.append(d);
   $v('#vrForm',d).onsubmit=async e=>{e.preventDefault();await essayer($v('#vrId',d).value,$v('#vrMdp',d).value)};
@@ -74,14 +74,14 @@ function afficherVerrou(raison){
   if(bio){bio.onclick=async()=>{if(await Bio.verifier(V()))ouvrir();else{$v('#vrErr',d).textContent=T('Empreinte non reconnue : réessaie ou entre ton mot de passe.','Empreinte non reconnue : réessayez ou entrez votre mot de passe.')}};
     dire(T(`${salut()}${prenom()?' '+prenom():''} ! Pose ton doigt sur le capteur pour ouvrir Clipia.`,`${salut()}${prenom()?' '+prenom():''} ! Posez votre doigt sur le capteur pour ouvrir Clipia.`));
     setTimeout(()=>{if(document.getElementById('verrou'))bio.click()},700)}
-  else{dire(T(`${salut()}${prenom()?' '+prenom():''} ! Entre ton identifiant et ton mot de passe pour ouvrir Clipia.`,`${salut()}${prenom()?' '+prenom():''} ! Entrez votre identifiant et votre mot de passe pour ouvrir Clipia.`));setTimeout(()=>{const i=$v('#vrId',d);if(i)i.focus()},400)}}
+  else{dire(T(`${salut()}${prenom()?' '+prenom():''} ! Entre ton adresse e-mail et ton mot de passe pour ouvrir Clipia.`,`${salut()}${prenom()?' '+prenom():''} ! Entrez votre adresse e-mail et votre mot de passe pour ouvrir Clipia.`));setTimeout(()=>{const i=$v('#vrId',d);if(i)i.focus()},400)}}
 async function essayer(id,mdp){
   const v=V(),err=$v('#vrErr');if(!v)return ouvrir();
   if(v.bloque&&Date.now()<v.bloque){err.textContent='Trop d\'essais : attends encore '+Math.ceil((v.bloque-Date.now())/1000)+' s.';return}
   const h=await empreinte(normId(id)+'\n'+mdp,v.sel);
   if(normId(id)===v.id&&egal(h,v.hash)){v.echecs=0;delete v.bloque;sauverV(v);ouvrir();return}
   v.echecs=(v.echecs||0)+1;if(v.echecs>=5)v.bloque=Date.now()+30000*Math.pow(2,Math.min(6,v.echecs-5));sauverV(v);
-  err.textContent=v.bloque?'Trop d\'essais : Clipia est bloquée '+Math.round((v.bloque-Date.now())/1000)+' s.':'Identifiant ou mot de passe incorrect ('+(5-v.echecs)+' essai(s) avant blocage).';
+  err.textContent=v.bloque?'Trop d\'essais : Clipia est bloquée '+Math.round((v.bloque-Date.now())/1000)+' s.':'Adresse e-mail ou mot de passe incorrect ('+(5-v.echecs)+' essai(s) avant blocage).';
   const m=$v('#vrMdp');if(m){m.value='';m.focus()}}
 function ouvrir(){deverrouille=true;window.__clipiaVerrou=false;try{sessionStorage.setItem('clipia.ouvert','1')}catch(e){}
   const d=document.getElementById('verrou');if(d){d.style.transition='opacity .4s';d.style.opacity='0';setTimeout(()=>d.remove(),420)}
@@ -96,7 +96,7 @@ function oubli(d){
     if(!egal(await empreinte(normCode($v('#vrCode',f).value),v.selCode),v.code)){v.echecs=(v.echecs||0)+1;if(v.echecs>=5)v.bloque=Date.now()+30000*Math.pow(2,Math.min(6,v.echecs-5));sauverV(v);err.textContent='Code de secours incorrect.';return}
     if(!(r.long&&r.lettre&&r.chiffre)){err.textContent='Au moins 8 caractères, avec des lettres et des chiffres.';return}
     if(n1!==n2){err.textContent='Les deux mots de passe sont différents.';return}
-    v.sel=aleatoire(16);v.hash=await empreinte(v.id+'\n'+n1,v.sel);v.echecs=0;delete v.bloque;sauverV(v);toast('Nouveau mot de passe enregistré. Ton identifiant : <b>'+esc(v.id)+'</b>');ouvrir()}}
+    v.sel=aleatoire(16);v.hash=await empreinte(v.id+'\n'+n1,v.sel);v.echecs=0;delete v.bloque;sauverV(v);toast('Nouveau mot de passe enregistré. Ton adresse e-mail : <b>'+esc(v.id)+'</b>');ouvrir()}}
 
 /* verrouillage au démarrage et après une absence */
 if(V()&&!(()=>{try{return sessionStorage.getItem('clipia.ouvert')}catch(e){return null}})()){window.__clipiaVerrou=true;afficherVerrou('demarrage')}
@@ -111,21 +111,23 @@ function cadre(titre,corps,pied){A.innerHTML=`<div class="prog">${Array.from({le
   A.classList.add('on')}
 function guide(texte){const t=$v('#scTxt',A);if(t)t.textContent=texte;const r=$v('#scRe',A);if(r)r.onclick=()=>{const g=guideOn();M.ecrire('guideVoix',true);dire(texte);if(!g)M.ecrire('guideVoix',false)};dire(texte)}
 function etapeAcces(){
-  cadre('🔐 Ta sécurité',`<p class="doux">${T('Clipia va garder tes clés, tes clients et tes mails : on la protège. À chaque ouverture, elle te demandera ton identifiant et ton mot de passe, ou ton empreinte.','Clipia va garder vos clés, vos clients et vos mails : on la protège. À chaque ouverture, elle vous demandera votre identifiant et votre mot de passe, ou votre empreinte.')}</p>
-  <div class="champ"><label>Identifiant</label><input type="text" id="scId" value="${esc(normId(prenom()).replace(/[^a-z0-9._-]+/g,''))}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex. fabrice"></div>
+  cadre('🔐 Ta sécurité',`<p class="doux">${T('Clipia va garder tes clés, tes clients et tes mails : on la protège. À chaque ouverture, elle te demandera ton adresse e-mail et ton mot de passe, ou ton empreinte.','Clipia va garder vos clés, vos clients et vos mails : on la protège. À chaque ouverture, elle vous demandera votre adresse e-mail et votre mot de passe, ou votre empreinte.')}</p>
+  <div class="champ"><label>${T('Ton adresse e-mail','Votre adresse e-mail')}</label><input type="text" inputmode="email" id="scId" value="${esc(((window.Team&&Team.moi())||{}).email||'')}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="prenom@exemple.fr"></div>
   <div class="champ"><label>Mot de passe</label><input type="password" id="scM1" autocomplete="new-password" placeholder="8 caractères minimum"><div class="secu-r" id="scR"><span data-r="long">○ 8 caractères minimum</span><span data-r="lettre">○ des lettres</span><span data-r="chiffre">○ des chiffres</span></div></div>
   <div class="champ"><label>Confirme le mot de passe</label><input type="password" id="scM2" autocomplete="new-password"></div><div class="aide" id="scErr" style="color:var(--alerte)"></div>`,
   `<button class="btn" id="scRet">Retour</button><button class="btn p" id="scOk">Créer mon accès</button>`);
-  guide(T('Dernière étape : ta sécurité. Choisis un identifiant, puis un mot de passe d\'au moins huit caractères, avec des lettres et des chiffres. Écris-le une deuxième fois pour confirmer, puis touche « Créer mon accès ».','Dernière étape : votre sécurité. Choisissez un identifiant, puis un mot de passe d\'au moins huit caractères, avec des lettres et des chiffres. Écrivez-le une deuxième fois pour confirmer, puis touchez « Créer mon accès ».'));
+  guide(T('Dernière étape : ta sécurité. Entre ton adresse e-mail, puis choisis un mot de passe d\'au moins huit caractères, avec des lettres et des chiffres. Écris-le une deuxième fois pour confirmer, puis touche « Créer mon accès ».','Dernière étape : votre sécurité. Entrez votre adresse e-mail, puis choisissez un mot de passe d\'au moins huit caractères, avec des lettres et des chiffres. Écrivez-le une deuxième fois pour confirmer, puis touchez « Créer mon accès ».'));
   const m1=$v('#scM1',A),maj=()=>{const r=regles(m1.value);A.querySelectorAll('#scR span').forEach(s=>{const ok=r[s.dataset.r];s.classList.toggle('ok',ok);s.textContent=(ok?'✓ ':'○ ')+s.textContent.slice(2)})};m1.oninput=maj;
   $v('#scRet',A).onclick=()=>assistant(5);
   $v('#scOk',A).onclick=async()=>{const id=normId($v('#scId',A).value),a=m1.value,b=$v('#scM2',A).value,r=regles(a),err=$v('#scErr',A);
-    if(id.length<3){err.textContent='Identifiant : au moins 3 caractères.';return}
+    if(!/^[^@\s<>"]+@[^@\s<>"]+\.[a-z]{2,}$/i.test(id)){err.textContent='Adresse e-mail invalide.';return}
     if(!(r.long&&r.lettre&&r.chiffre)){err.textContent='Le mot de passe doit avoir au moins 8 caractères, avec des lettres et des chiffres.';return}
     if(a!==b){err.textContent='Les deux mots de passe sont différents.';dire(T('Les deux mots de passe ne sont pas identiques. Réécris-les.','Les deux mots de passe ne sont pas identiques. Réécrivez-les.'));return}
     $v('#scOk',A).textContent='…';const code=codeSecours(),sel=aleatoire(16),selCode=aleatoire(16);
     sauverV({id,sel,hash:await empreinte(id+'\n'+a,sel),selCode,code:await empreinte(normCode(code),selCode),bio:false,delai:5,cree:Date.now()});
-    try{sessionStorage.setItem('clipia.ouvert','1')}catch(e){}etapeCode(code)}}
+    try{sessionStorage.setItem('clipia.ouvert','1')}catch(e){}
+    try{window.dispatchEvent(new CustomEvent('clipia:compte-cree',{detail:{email:id,motDePasse:a}}))}catch(e){}   // crée aussi le compte de la team (team.js)
+    etapeCode(code)}}
 function etapeCode(code){
   cadre('🧾 Ton code de secours',`<p class="doux">${T('Si tu oublies ton mot de passe, ce code te permettra d\'en choisir un nouveau. Il ne sera plus jamais affiché.','Si vous oubliez votre mot de passe, ce code vous permettra d\'en choisir un nouveau. Il ne sera plus jamais affiché.')}</p>
   <div class="secu-code">${code}</div><button class="btn" id="scCop">📋 Copier le code</button>
@@ -138,7 +140,7 @@ async function etapeBio(){
   const d=await Bio.dispo();
   const corps=d==='ok'?`<p class="doux">${T('Pour ouvrir Clipia d\'un simple geste, active ton empreinte digitale ou ton visage. Ton mot de passe restera valable.','Pour ouvrir Clipia d\'un simple geste, activez votre empreinte digitale ou votre visage. Votre mot de passe restera valable.')}</p><button class="btn p" id="scBio" style="width:100%;padding:18px;font-size:17px">👆 Activer l'empreinte</button><div class="aide" id="scBioMsg"></div>`
     :d==='aucune'?`<p class="doux">${T('Ton téléphone a un capteur, mais aucune empreinte n\'y est enregistrée. Ouvre les réglages du téléphone, rubrique Sécurité, ajoute ton empreinte, puis reviens ici.','Votre téléphone a un capteur, mais aucune empreinte n\'y est enregistrée. Ouvrez les réglages du téléphone, rubrique Sécurité, ajoutez votre empreinte, puis revenez ici.')}</p><button class="btn" id="scBioRe" style="width:100%">🔄 C'est fait, réessayer</button>`
-    :`<p class="doux">${T('Cet appareil ne permet pas l\'empreinte ici : ton identifiant et ton mot de passe protégeront Clipia.','Cet appareil ne permet pas l\'empreinte ici : votre identifiant et votre mot de passe protégeront Clipia.')}</p>`;
+    :`<p class="doux">${T('Cet appareil ne permet pas l\'empreinte ici : ton adresse e-mail et ton mot de passe protégeront Clipia.','Cet appareil ne permet pas l\'empreinte ici : votre adresse e-mail et votre mot de passe protégeront Clipia.')}</p>`;
   cadre('👆 Empreinte digitale',corps,`<button class="btn" id="scPlus">${d==='ok'||d==='aucune'?'Plus tard':'Continuer'}</button>`);
   guide(d==='ok'?T('Pour aller plus vite, active ton empreinte : touche le bouton « Activer l\'empreinte », puis pose ton doigt sur le capteur.','Pour aller plus vite, activez votre empreinte : touchez le bouton « Activer l\'empreinte », puis posez votre doigt sur le capteur.')
     :d==='aucune'?T('Aucune empreinte n\'est enregistrée dans ton téléphone. Ajoute-la dans les réglages, rubrique Sécurité, puis touche « Réessayer ».','Aucune empreinte n\'est enregistrée dans votre téléphone. Ajoutez-la dans les réglages, rubrique Sécurité, puis touchez « Réessayer ».')
@@ -154,12 +156,12 @@ assistant=function(n){if(n===6&&!V()){try{etapeA=6}catch(e){}return etapeAcces()
 
 /* ── Réglages → Sécurité ─────────────────────────────────────────────── */
 function panneau(){const v=V();
-  libre(`<h2>🔐 Sécurité</h2>${v?`<p class="doux">Identifiant : <b>${esc(v.id)}</b> · empreinte ${v.bio?'activée ✓':'désactivée'}</p>
+  libre(`<h2>🔐 Sécurité</h2>${v?`<p class="doux">Compte : <b>${esc(v.id)}</b> · empreinte ${v.bio?'activée ✓':'désactivée'}</p>
     <label>Verrouiller après une absence de</label><select id="sgD">${[[0,'immédiatement'],[1,'1 minute'],[5,'5 minutes'],[15,'15 minutes'],[60,'1 heure']].map(([m,l])=>`<option value="${m}" ${(v.delai??5)===m?'selected':''}>${l}</option>`).join('')}</select>
     <div style="height:10px"></div><button class="btn" id="sgBio">${v.bio?'Désactiver l\'empreinte':'👆 Activer l\'empreinte'}</button>
     <h3>Changer le mot de passe</h3><input type="password" id="sgA" placeholder="Mot de passe actuel" autocomplete="current-password"><div style="height:8px"></div><input type="password" id="sgN" placeholder="Nouveau mot de passe" autocomplete="new-password"><div style="height:8px"></div><button class="btn p" id="sgChg">Changer</button>
     <div style="height:14px"></div><button class="btn" id="sgL">🔒 Verrouiller maintenant</button><p class="aide" id="sgMsg"></p>`
-    :`<p class="doux">Clipia n'est pas protégée. Crée ton identifiant et ton mot de passe : ${T('tu pourras','vous pourrez')} aussi activer l'empreinte.</p><button class="btn p" id="sgCre">🔐 Protéger Clipia</button>`}`,r=>{
+    :`<p class="doux">Clipia n'est pas protégée. Crée ton adresse e-mail et ton mot de passe : ${T('tu pourras','vous pourrez')} aussi activer l'empreinte.</p><button class="btn p" id="sgCre">🔐 Protéger Clipia</button>`}`,r=>{
     const msg=t=>{const m=$v('#sgMsg',r);if(m)m.textContent=t};
     const cr=$v('#sgCre',r);if(cr)cr.onclick=()=>{fermerTout();etapeAcces();A.dataset.depuis='reglages'};
     if(!v)return;
@@ -173,7 +175,7 @@ function panneau(){const v=V();
 /* fin de la création depuis les réglages : on revient simplement à l'appli */
 {const _fin=fin;fin=function(){if(A.dataset.depuis==='reglages'){delete A.dataset.depuis;A.classList.remove('on');toast('🔐 Clipia est protégée.');return}_fin()}}
 if(typeof majReglages==='function'){const _mr=majReglages;majReglages=function(){_mr.apply(this,arguments);const p=document.getElementById('pReglages');if(!p||p.querySelector('#rSecu'))return;
-  const b=document.createElement('button');b.className='btn';b.id='rSecu';b.textContent=V()?'🔐 Sécurité (identifiant, empreinte)':'🔐 Protéger Clipia (identifiant, empreinte)';b.onclick=panneau;const h=p.querySelector('h1');if(h&&h.nextElementSibling)h.nextElementSibling.after(b);else p.prepend(b)}}
+  const b=document.createElement('button');b.className='btn';b.id='rSecu';b.textContent=V()?'🔐 Sécurité (compte e-mail, empreinte)':'🔐 Protéger Clipia (compte e-mail, empreinte)';b.onclick=panneau;const h=p.querySelector('h1');if(h&&h.nextElementSibling)h.nextElementSibling.after(b);else p.prepend(b)}}
 /* déjà installée sans protection (mise à jour) : on le propose une fois */
 if(E.profil.fait&&!V()&&!M.lire('secuProposee',false)){M.ecrire('secuProposee',true);setTimeout(()=>{if(!document.getElementById('intro'))toast('🔐 Nouveau : protège Clipia par mot de passe et empreinte, dans Réglages → Sécurité.',8000)},9000)}
 window.Securite={Bio,afficherVerrou,panneau,etat:()=>{const v=V();return v?{id:v.id,bio:!!v.bio,delai:v.delai}:null}};
