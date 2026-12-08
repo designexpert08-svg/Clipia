@@ -1,6 +1,6 @@
 'use strict';
 /* Clipia X10 — Projets avec équipes d'agents.
-   · Au démarrage : Clipia propose plusieurs sortes de projets (entreprise, musique, contenu, TikTok…).
+   · Sortes de projets (entreprise, musique, contenu, TikTok…) : Projets.types, affichées sous le visage de Clipia à l'accueil.
    · Onglet « Projets » : une case Prompt → Clipia monte une équipe d'agents spécialisés,
      puis demande le cycle de création (de telle heure à telle heure, tous les jours ou 1 à 6 jours par semaine).
    · Bouton « Résultat » : l'audit de chaque agent, les contacts (téléphone, e-mail, site cliquables,
@@ -359,16 +359,26 @@ function proposerTypes(){
   libre(`<h2>Quel projet lançons-nous ?</h2><p class="doux">Choisis une sorte de projet : Clipia monte l'équipe d'agents qui va avec.</p>
   <div class="pj-types">${TYPES.map(x=>`<div class="pj-t" data-t="${x.id}"><i>${x.e}</i>${esc(x.nom)}</div>`).join('')}</div>
   <button class="btn" id="pjPlusTard">Plus tard</button>`,r=>{
-    $$('.pj-t',r).forEach(c=>c.onclick=()=>{M.ecrire('projetsProposes',true);fermerTout();ECRAN={nom:'liste',type:c.dataset.t,prompt:typeDe(c.dataset.t).ex};changerVue('projets');setTimeout(()=>{const z=$('#pjPrompt');if(z){z.focus();z.select()}},300)});
-    $('#pjPlusTard',r).onclick=()=>{M.ecrire('projetsProposes',true);fermerTout()}});
+    $$('.pj-t',r).forEach(c=>c.onclick=()=>{fermerTout();ouvrirType(c.dataset.t)});
+    $('#pjPlusTard',r).onclick=()=>fermerTout()});
 }
-window.Projets={proposerTypes,lancerCycle,liste:PL};
-function auDemarrage(){
-  const pret=()=>E.profil.fait&&!$('#assist.on')&&!document.getElementById('intro')&&!$('.feuille.on');
-  let essais=0;const t=setInterval(()=>{if(++essais>800)return clearInterval(t);if(!pret())return;clearInterval(t);
-    if(!PL().length&&!M.lire('projetsProposes',false))proposerTypes()},1500);
-}
-setTimeout(auDemarrage,3000);
+/* Plus de feuille par-dessus le visage de Clipia au démarrage : l'écran d'accueil affiche lui-même
+   les sortes de projets sous le visage (Projets.types) et ouvre le bon formulaire avec Projets.ouvrir(id). */
+function ouvrirType(t,prompt){ECRAN={nom:'liste',type:typeDe(t).id,prompt:prompt!=null?prompt:typeDe(t).ex};changerVue('projets');setTimeout(()=>{const z=$('#pjPrompt');if(z){z.focus();z.select()}},300)}
+/* Accueil : les sortes de projets en bandeau SOUS le visage de Clipia, au-dessus de la discussion
+   (la discussion avec import de fichiers est ajoutée ensuite par fenetres.js, à la suite). */
+css.textContent+=`
+#accProjets{flex:none;pointer-events:auto;display:flex;gap:8px;overflow-x:auto;padding:6px 12px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#accProjets::-webkit-scrollbar{display:none}
+#accProjets .pjx{flex:none;display:flex;align-items:center;gap:6px;padding:8px 13px;border-radius:99px;border:1px solid var(--bord);background:#0b0e2ae6;color:#fff;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+#accProjets .pjx i{font-style:normal;font-size:16px}
+#accProjets .pjx.p{background:var(--grad);border-color:transparent}`;
+(()=>{const acc=document.getElementById('v-accueil');if(!acc||document.getElementById('accProjets'))return;
+  const d=document.createElement('div');d.id='accProjets';d.setAttribute('aria-label','Lancer un projet');
+  d.innerHTML='<button class="pjx p" data-t=""><i>📁</i>Nouveau projet</button>'+TYPES.map(x=>`<button class="pjx" data-t="${x.id}"><i>${x.e}</i>${esc(x.nom)}</button>`).join('');
+  const haut=acc.querySelector('.haut');if(haut)haut.after(d);else acc.prepend(d);
+  d.onclick=e=>{const b=e.target.closest('.pjx');if(!b)return;if(b.dataset.t)ouvrirType(b.dataset.t);else{ECRAN={nom:'liste'};changerVue('projets')}}})();
+window.Projets={types:TYPES.map(({id,e,nom,desc,ex})=>({id,emoji:e,nom,desc,exemple:ex})),ouvrir:ouvrirType,proposerTypes,lancerCycle,liste:PL};
 setTimeout(()=>{try{verifierPlanning()}catch(e){}},6000);
 setInterval(()=>{if(!document.hidden)try{verifierPlanning()}catch(e){}},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>{try{verifierPlanning()}catch(e){}},2000)});
