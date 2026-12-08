@@ -57,6 +57,8 @@ function dessiner(t){
   S3.amp+=(amp-S3.amp)*.18;S3.rot+=.004*S3.vit;S3.tx+=S3.vy;S3.ty+=S3.vx;S3.vx*=.94;S3.vy*=.94;S3.tx+=(.25-S3.tx)*.01;
   const accOn=document.getElementById('v-accueil').classList.contains('on')||document.body.classList.contains('sphere-haut');S3.ty2=(S3.ty2===undefined?.34:S3.ty2)+((accOn?.145:.34)-(S3.ty2===undefined?.34:S3.ty2))*.12;S3.sc=(S3.sc||1)+((accOn?.62:1)-(S3.sc||1))*.12;const base=Math.min(W,H*.6)*.29*S3.sc*(1+S3.amp),X=W/2,Y=H*S3.ty2;cx.clearRect(0,0,W,H);
   const [r,g,b]=coul.map(Math.round);const gr=cx.createRadialGradient(X,Y,base*.2,X,Y,base*2.3);gr.addColorStop(0,`rgba(${r},${g},${b},.30)`);gr.addColorStop(.5,`rgba(${r},${g},${b},.08)`);gr.addColorStop(1,'rgba(8,10,28,0)');cx.fillStyle=gr;cx.fillRect(0,0,W,H);
+  /* Clipia en personne à la place de la sphère (les autres agents gardent leur sphère et leur visage) */
+  if(!agA&&window.ClipiaVisage&&ClipiaVisage.utilisable()){if(!document.getElementById('intro'))ClipiaVisage.dessiner(cx,X,Y+base*(accOn?.18:.32),base*(accOn?2.25:1.75)/270,performance.now(),{mode:m,orbes:accOn?6:8,fluide:accOn?0:2});requestAnimationFrame(dessiner);return}
   const ca=Math.cos(S3.rot+S3.ty),sa=Math.sin(S3.rot+S3.ty),cb=Math.cos(S3.tx),sb=Math.sin(S3.tx),out=[];
   for(let i=0;i<NP;i++){const p=PTS[i],w=1+S3.amp*1.4*Math.sin(t/260+p[0]*5+p[1]*4+(m==='parle'?p[2]*6:0))+(pique>.01?pique*DIR.reduce((acc,d)=>{const q=p[0]*d[0]+p[1]*d[1]+p[2]*d[2];return q>0?acc+Math.pow(q,14)*d[3]*1.05:acc},0):0),x0=p[0]*w,y0=p[1]*w,z0=p[2]*w,x=x0*ca+z0*sa,z=-x0*sa+z0*ca;out.push([x,y0*cb-z*sb,y0*sb+z*cb,p[3]])}
   out.sort((a,b)=>a[2]-b[2]);
@@ -190,7 +192,7 @@ function creerReco(){if(!Reco)return null;const r=new Reco();r.lang='fr-FR';r.co
 let demarrerEcoute=()=>{if(!Reco){afficher({sys:'La dictée n\'est pas disponible ici : utilise Chrome ou l\'application Android.'});return}if(recoOn)return;stopParole();if(!reco)reco=creerReco();zone.value='';try{reco.start()}catch(e){}};
 let arreterEcoute=()=>{if(reco&&recoOn){arretVoulu=true;try{reco.stop()}catch(e){}}};
 const relancerEcoute=()=>{if(!E.conversation||E.occupe)return;setTimeout(()=>{if(E.conversation&&!E.occupe&&!E.ecoute&&!E.parle)demarrerEcoute()},350)};
-function majMode(){$('#bMicro').classList.toggle('on',E.conversation||E.ecoute);$('#modeTexte').textContent=E.conversation?'Conversation vocale active — touche pour arrêter':'Touche la sphère ou le micro : conversation vocale continue'}
+function majMode(){$('#bMicro').classList.toggle('on',E.conversation||E.ecoute);$('#modeTexte').textContent=E.conversation?'Conversation vocale active — touche pour arrêter':'Touche Clipia ou le micro : conversation vocale continue'}
 /* Toucher la sphère (ou le micro) : elle se met à écouter ; toucher encore : elle s'éteint, même si elle parlait. */
 function basculeConv(){if(E.conversation||E.parle||E.ecoute){E.conversation=false;majMode();arreterEcoute();stopParole();E.parle=false;majEtat('Prête');return}
   E.conversation=true;majMode();demarrerEcoute()}

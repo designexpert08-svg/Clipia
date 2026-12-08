@@ -97,6 +97,22 @@ function intro(force){
     c.save();c.globalAlpha=.55+.45*b.z;const g=c.createRadialGradient(x-r*.35,y-r*.4,r*.05,x,y,r);g.addColorStop(0,'rgba(150,140,230,.55)');g.addColorStop(.6,'rgba(55,50,130,.35)');g.addColorStop(1,'rgba(30,28,85,.25)');
     c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();c.strokeStyle='rgba(150,140,240,.35)';c.lineWidth=1;c.stroke();c.restore()}
   function bouger(dt){for(const b of BUL){b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.x<-.12)b.x=1.12;if(b.x>1.12)b.x=-.12;if(b.y<-.12)b.y=1.12;if(b.y>1.12)b.y=-.12}}
+  /* Clipia tourne la tête : de profil, puis de trois quarts, puis de face ; elle parle ensuite.
+     Autour d'elle, des sphères reliées entre elles tournent et un fluide lumineux ondule. */
+  const V=window.ClipiaVisage,MASQ={};
+  function masque(n){if(MASQ[n])return MASQ[n];if(!V||!V.pret(n))return null;const i=V.images[n],w=i.naturalWidth,h=i.naturalHeight,cv=document.createElement('canvas');cv.width=w;cv.height=h;
+    const x=cv.getContext('2d');x.drawImage(i,0,0);const im=x.getImageData(0,0,w,h),d=im.data;
+    for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const u=(xx/w-.5)*2,v=(yy/h-.5)*2,e=Math.hypot(u,v),a=(1-lisse((e-.72)/.28))*lisse(yy/h/.06)*lisse((1-yy/h)/.12)*lisse(xx/w/.05)*lisse((1-xx/w)/.05),k=(yy*w+xx)*4;d[k+3]=Math.round(a*255)}
+    x.putImageData(im,0,0);return MASQ[n]=cv}
+  if(V){V.charger('profil');V.charger('tq')}
+  function clipia(t,now,app){const k=Math.min(W/430,H*.6/606),X=W/2,Y=H*.38,rot=lisse((t-1.5)/3.2),A=V.ALIGNE;
+    const couche=(n,al,dx,sx)=>{if(al<=.01)return;const m=masque(n);if(!m)return;const s=k*A.face.d/A[n].d,a=A[n].ancre;
+      c.save();c.globalAlpha=al*app;c.translate(X+dx*k,Y);c.scale(sx,1);c.drawImage(m,-a[0]*s,-a[1]*s,m.width*s,m.height*s);c.restore()};
+    const a1=1-lisse(rot/.5),a2=rot<.5?lisse(rot/.5):1-lisse((rot-.5)/.5),a3=lisse((rot-.5)/.5);
+    couche('profil',a1,40*(1-rot),1-.06*lisse(rot/.5));
+    couche('tq',a2,40*(1-rot),.94+.06*lisse(rot));
+    V.dessiner(c,X+40*(1-rot)*k,Y,k,now,{crop:[0,0,1080,606],orbes:14,fluide:3,alpha:a3*app,vig:.72});
+    return Y+330*k}
   const audioJoue=()=>!!(audio&&!audio.paused&&!audio.ended);
   const parleMaintenant=()=>{if(audioJoue())return true;try{if(window.speechSynthesis&&speechSynthesis.speaking)return true}catch(e){}return !!(etat()&&etat().parle)};
   const boucle=now=>{if(fini)return;const t=(now-debut)/1000,dt=Math.min(.05,(now-(dern||now))/1000);dern=now;bouger(dt);
@@ -106,10 +122,11 @@ function intro(force){
     const enParole=audio?audioJoue():(parleMaintenant()||(s>=0&&s<MORCEAUX.length*PAS));niv+=((enParole?1:0)-niv)*.08;
     const bat=niv*battement(Math.max(0,s));
     BUL.filter(b=>b.z<.7).forEach(b=>bulle(b,t));
-    c.globalAlpha=app;dessiner(c,W/2,cy,R*(.7+.3*app)*(1+bat*.035),t,{angle:t*.3,bat,parle:niv});
+    if(window.ClipiaVisage){const ty=clipia(t,now,app);c.globalAlpha=app;titre(c,W/2,ty,Math.min(W*.11,52));c.globalAlpha=1;BUL.filter(b=>b.z>=.7).forEach(b=>bulle(b,t));sous.style.top=(ty+Math.min(W*.11,52)*.7)+'px'}
+    else{c.globalAlpha=app;dessiner(c,W/2,cy,R*(.7+.3*app)*(1+bat*.035),t,{angle:t*.3,bat,parle:niv});
     titre(c,W/2,cy+R*1.38,Math.min(W*.11,52));c.globalAlpha=1;
     BUL.filter(b=>b.z>=.7).forEach(b=>bulle(b,t));
-    sous.style.top=(cy+R*1.62)+'px';
+    sous.style.top=(cy+R*1.62)+'px'}
     // sous-titres au rythme de la voix
     if(s>=0){const i=Math.min(MORCEAUX.length-1,audio&&audio.duration?Math.floor(audio.currentTime/audio.duration*MORCEAUX.length):Math.floor(s/PAS));
       const txt=MORCEAUX.slice(0,i+1).join(' ').replace(/^(.*?[.]) /,'');if(sous.textContent!==txt)sous.textContent=txt;
@@ -117,7 +134,7 @@ function intro(force){
     requestAnimationFrame(boucle)};
   requestAnimationFrame(boucle);
   function voixTelephone(){parleDepuis=performance.now();try{if(typeof parler==='function')parler(PHRASE,{force:true});else if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(PHRASE);u.lang='fr-FR';speechSynthesis.speak(u)}}catch(e){}}
-  function dire(){if(aParle)return;aParle=true;parleDepuis=performance.now();
+  function dire(){if(aParle)return;aParle=true;parleDepuis=performance.now();try{if(window.ClipiaVisage)ClipiaVisage.dire(PHRASE,{humeur:'sourire'})}catch(e){}
     if(etat()&&etat().voixActive===false)return;
     let repli=false;const versTel=()=>{if(repli||fini)return;repli=true;audio=null;voixTelephone()};
     const jouer=src=>{const a=new Audio(src);enAttente=true;a.onerror=()=>{enAttente=false;versTel()};
@@ -128,7 +145,7 @@ function intro(force){
   function fermer(){if(fini)return;fini=true;try{if(audio)audio.pause()}catch(e){}try{if(typeof stopParole==='function')stopParole();else if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}
     d.style.opacity='0';setTimeout(()=>d.remove(),750)}
   // elle se présente une fois apparue ; dans un navigateur la voix peut demander un premier toucher
-  setTimeout(()=>{dire();setTimeout(()=>{if(!fini&&!enAttente&&!audio&&!parleMaintenant()&&!(etat()&&etat().voixActive===false)&&!window.ClipiaAndroid){aParle=false;parleDepuis=0;sous.textContent='';aide.textContent='Touchez pour m’écouter'}},1500)},1800);
+  setTimeout(()=>{dire();setTimeout(()=>{if(!fini&&!enAttente&&!audio&&!parleMaintenant()&&!(etat()&&etat().voixActive===false)&&!window.ClipiaAndroid){aParle=false;parleDepuis=0;sous.textContent='';aide.textContent='Touchez pour m’écouter'}},1500)},window.ClipiaVisage?4900:1800);
   d.addEventListener('click',()=>{if(!aParle&&aide.textContent!=='Touchez pour passer'){aide.textContent='Touchez pour passer';dire();return}fermer()});
   setTimeout(fermer,22000);
 }
