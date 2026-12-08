@@ -69,8 +69,9 @@ import * as distant from './noyau/acces-distant.js';
 import { creerVitrine } from './vitrine.js';
 import { creerGmailAppli, envoyerSmtp, construireMime } from './gmail-appli.js';
 import { creerFacturation } from './facturation.js';
-import { creerVente } from './vente.js';
 import { creerTeam } from './team.js';
+import { creerVente } from './vente.js';
+import { creerDashboard } from './dashboard.js';
 import * as appareils from './noyau/appareils.js';
 import * as chatTel from './noyau/chat-telephone.js';
 import * as auditMod from './noyau/audit.js';
@@ -289,6 +290,15 @@ const facturation = creerFacturation({ dossier: DATA_DIR, envoyerMail: async ({ 
   if (!id.adresse || !id.motDePasse) throw new Error('Gmail n\'est pas relié au serveur (Réglages d\'envoi).');
   await envoyerSmtp(id, [a, copie].filter(Boolean), construireMime({ a, sujet, texte, pieces }));
 } });
+const team = creerTeam({
+  dossier: DATA_DIR,
+  appareilProprietaire: (req) => !distant.estDistant(req) || distant.jetonValide(req.headers.authorization),
+  envoyerMail: async ({ a, sujet, texte }) => {
+    const id = { adresse: vault.get('GMAIL_ADRESSE'), motDePasse: vault.get('GMAIL_MDP_APPLI') };
+    if (!id.adresse || !id.motDePasse) throw new Error('La boîte Gmail de Clipia n\'est pas connectée : partage le lien toi-même.');
+    await envoyerSmtp(id, a, construireMime({ a, sujet, texte }));
+  }
+});
 const vente = creerVente({ dossier: DATA_DIR,
   cleStripe: () => vault.resolve('connector:stripe:id', 'STRIPE_SECRET_KEY'),
   prixStripe: (nom) => env(nom, ''),
@@ -299,15 +309,7 @@ const vente = creerVente({ dossier: DATA_DIR,
     if (!id.adresse || !id.motDePasse) throw new Error('L\'envoi d\'e-mails n\'est pas configuré sur le serveur.');
     await envoyerSmtp(id, [a], construireMime({ a, sujet, texte }));
   } });
-const team = creerTeam({
-  dossier: DATA_DIR,
-  appareilProprietaire: (req) => !distant.estDistant(req) || distant.jetonValide(req.headers.authorization),
-  envoyerMail: async ({ a, sujet, texte }) => {
-    const id = { adresse: vault.get('GMAIL_ADRESSE'), motDePasse: vault.get('GMAIL_MDP_APPLI') };
-    if (!id.adresse || !id.motDePasse) throw new Error('La boîte Gmail de Clipia n\'est pas connectée : partage le lien toi-même.');
-    await envoyerSmtp(id, a, construireMime({ a, sujet, texte }));
-  }
-});
+const dashboard = creerDashboard({ dossier: DATA_DIR, vault, activite, clients: () => facturation.base().clients });   // Dashboard Clipia X10 : vue de toutes les applis + réglages par prompt
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
@@ -352,6 +354,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, { recu: true });
     } catch (e) { return json(res, { erreur: e.message }, 400); }
   }
+  if (p.startsWith('/api/telephone/dashboard/') && await dashboard.routes(req, res, p, url, jbody, json)) return;
   if (RESEAU) {
     const ck = /(?:^|; )clipia_code=(\d+)/.exec(req.headers.cookie || '');
     const ok = (ck && ck[1] === CODE_ACCES) || req.headers.authorization === 'Bearer ' + CODE_ACCES

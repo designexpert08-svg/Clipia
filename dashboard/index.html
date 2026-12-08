@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070b16">
+<meta name="referrer" content="no-referrer">
+<title>Dashboard Clipia X10</title>
+<link rel="icon" href="favicon-32.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+<aside class="menu" id="menu">
+  <div class="marque"><img src="clipia-192.png" alt=""><div><b>Clipia X10</b><span>Dashboard</span></div></div>
+  <nav id="nav">
+    <a data-v="accueil" data-court="Accueil" href="#accueil"><i>◉</i><span>Vue d'ensemble</span></a>
+    <a data-v="prompt" data-court="Prompt" href="#prompt"><i>✦</i><span>Réglages par prompt</span></a>
+    <a data-v="projets" data-court="Projets" href="#projets"><i>▦</i><span>Projets</span></a>
+    <a data-v="audit" data-court="Audit" href="#audit"><i>☰</i><span>Audit des agents</span></a>
+    <a data-v="contacts" data-court="Contacts" href="#contacts"><i>☎</i><span>Contacts clients</span></a>
+    <a data-v="creations" data-court="Créations" href="#creations"><i>◈</i><span>Créations et sites</span></a>
+    <a data-v="echanges" data-court="Mails" href="#echanges"><i>✉</i><span>Mails et échanges</span></a>
+    <a data-v="agents" data-court="Agents" href="#agents"><i>☻</i><span>Agents</span></a>
+    <a data-v="connexion" data-court="Connexion" href="#connexion"><i>⚙</i><span>Connexion</span></a>
+  </nav>
+  <div class="etat" id="etatLien"><span class="pastille"></span><span>Non relié</span></div>
+</aside>
+<main>
+  <header class="tete"><h1 id="titre">Vue d'ensemble</h1><div class="actions"><span class="maj" id="maj"></span><button class="btn mini" id="rafraichir" title="Rafraîchir">↻</button></div></header>
+  <section id="vue"></section>
+</main>
+<div id="toast"></div>
+<script src="dashboard.js"></script>
+</body>
+</html>

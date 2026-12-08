@@ -41,6 +41,7 @@ const COQUILLE = [
   './js/chat-pc.js',
   './js/clipia-visage.js',
   './js/team.js',
+  './js/dashboard-synchro.js',
   './img/clipia-face.jpg',
   './img/clipia-face-hd.jpg',
   './img/clipia-intro.mp4',
