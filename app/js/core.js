@@ -8,7 +8,7 @@ const attends=ms=>new Promise(r=>setTimeout(r,ms));
 /* Pont Android. Depuis l'APK 10.2 (pont v2), chaque fonction sensible exige la cle de session que
    l'application donne SEULEMENT au cadre principal (window.__clipiaCle) : une iframe ne peut rien envoyer. */
 const NATIF=(()=>{const n=window.ClipiaAndroid;if(!n)return null;let v=1;try{v=typeof n.pont==='function'?n.pont():1}catch(e){}if(v<2)return n;
-  const S=new Set(['ecouter','guetter','requetePC','http','ecrireDebut','ecrireMorceau','ecrireFin','ouvrirFichier','partagerFichier','demanderPermission','contacts','envoyerSMS','ouvrirWhatsApp','listeApps','iconeApp','lancerApp','appInstallee','installerApk','appeler','action','lampe','ouvrirLien','biometrie','biometrieDispo']);
+  const S=new Set(['ecouter','guetter','veiller','requetePC','http','ecrireDebut','ecrireMorceau','ecrireFin','ouvrirFichier','partagerFichier','demanderPermission','contacts','envoyerSMS','ouvrirWhatsApp','listeApps','iconeApp','lancerApp','appInstallee','installerApk','appeler','action','lampe','ouvrirLien','biometrie','biometrieDispo']);
   return new Proxy({},{get(_,k){const f=n[k];if(typeof f!=='function')return f;return S.has(k)?(...a)=>f.call(n,window.__clipiaCle||'',...a):(...a)=>f.apply(n,a)}})})();
 
 const M={lire(c,d){try{const v=localStorage.getItem('clipia.'+c);return v===null?d:JSON.parse(v)}catch(e){return d}},ecrire(c,v){try{localStorage.setItem('clipia.'+c,JSON.stringify(v))}catch(e){}},vider(c){try{localStorage.removeItem('clipia.'+c)}catch(e){}}};

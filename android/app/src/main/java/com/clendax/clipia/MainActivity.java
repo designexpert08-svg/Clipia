@@ -23,6 +23,7 @@ import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
+import android.media.AudioManager;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
@@ -156,6 +157,11 @@ public class MainActivity extends AppCompatActivity {
     private TextToSpeech voix;
     private boolean voixPrete = false;
     private boolean ecouteEnCours = false;
+    /* veille : l'appli guette « Clipia » en silence (bip de la reconnaissance coupé) */
+    private boolean bipCoupe = false;
+    private boolean couperAuDemarrage = false;
+    private boolean auPremierPlan = false;
+    private static final int[] FLUX_BIP = {AudioManager.STREAM_MUSIC, AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM};
     private boolean microDemandeApresPermission = false;
     private ValueCallback<Uri[]> choixCb;
     private final ActivityResultLauncher<Intent> choixFichier = registerForActivityResult(
@@ -299,8 +305,34 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        auPremierPlan = false;
         if (voix != null) voix.stop();
         arreterEcouteInterne();
+        rendreBip();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        auPremierPlan = true;
+    }
+
+    private void couperBip() {
+        if (bipCoupe) return;
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            for (int f : FLUX_BIP) { try { am.adjustStreamVolume(f, AudioManager.ADJUST_MUTE, 0); } catch (Exception ignore) {} }
+            bipCoupe = true;
+        } catch (Exception ignore) {}
+    }
+
+    private void rendreBip() {
+        if (!bipCoupe) return;
+        bipCoupe = false;
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            for (int f : FLUX_BIP) { try { am.adjustStreamVolume(f, AudioManager.ADJUST_UNMUTE, 0); } catch (Exception ignore) {} }
+        } catch (Exception ignore) {}
     }
 
     // ------------------------------------------------------------------
@@ -392,10 +424,12 @@ public class MainActivity extends AppCompatActivity {
         garderVoix = false;
 
         libererMicro();
+        if (couperAuDemarrage) { couperAuDemarrage = false; couperBip(); }
         micro = SpeechRecognizer.createSpeechRecognizer(this);
         micro.setRecognitionListener(new RecognitionListener() {
             @Override public void onReadyForSpeech(Bundle b) {
                 ecouteEnCours = true;
+                if (bipCoupe) principal.postDelayed(MainActivity.this::rendreBip, 500);
                 versJs("window.__clipiaVoix&&window.__clipiaVoix.debut()");
             }
             @Override public void onBeginningOfSpeech() {}
@@ -405,11 +439,13 @@ public class MainActivity extends AppCompatActivity {
 
             @Override public void onError(int code) {
                 ecouteEnCours = false;
+                rendreBip();
                 versJs("window.__clipiaVoix&&window.__clipiaVoix.erreur(" + texteJs(nomErreur(code)) + ")");
             }
 
             @Override public void onResults(Bundle b) {
                 ecouteEnCours = false;
+                rendreBip();
                 ArrayList<String> l = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                 String t = (l != null && !l.isEmpty()) ? l.get(0) : "";
                 versJs("window.__clipiaVoix&&window.__clipiaVoix.final(" + texteJs(t) + ")");
@@ -445,6 +481,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void libererMicro() {
+        rendreBip();
         if (micro != null) {
             try { micro.cancel(); micro.destroy(); } catch (Exception ignore) {}
             micro = null;
@@ -709,6 +746,25 @@ public class MainActivity extends AppCompatActivity {
         public void guetter(final String cle) {
             if (!autorise(cle)) return;
             principal.post(() -> { if (ecouteEnCours) return; garderVoix = true; demarrerEcouteInterne(); });
+        }
+
+        /** Veille : écoute discrète pour entendre « Clipia » (sans bip), seulement appli ouverte. */
+        @JavascriptInterface
+        public void veiller(final String cle) {
+            if (!autorise(cle)) return;
+            principal.post(() -> {
+                if (ecouteEnCours || !auPremierPlan || !microAutorise()) {
+                    versJs("window.__clipiaVoix&&window.__clipiaVoix.erreur('occupe')");
+                    return;
+                }
+                if (voix != null && voix.isSpeaking()) {
+                    versJs("window.__clipiaVoix&&window.__clipiaVoix.erreur('occupe')");
+                    return;
+                }
+                couperAuDemarrage = true;
+                garderVoix = true;
+                demarrerEcouteInterne();
+            });
         }
 
         @JavascriptInterface

@@ -304,8 +304,40 @@ if(typeof parler==='function'){
   if(typeof demarrerEcoute==='function'){const d0=demarrerEcoute;
     demarrerEcoute=function(){const e=E_();
       if(!e||!e.conversation)besoin=true;
-      if(e&&!e.ecoute&&!e.agentActif&&e.voixActive!==false&&besoin&&Date.now()-dit>2500){besoin=false;dit=Date.now();S.ecoutePret=performance.now()+6000;
+      if(e&&!e.ecoute&&e.voixActive!==false&&besoin&&Date.now()-dit>2500){besoin=false;dit=Date.now();S.ecoutePret=performance.now()+6000;
         try{dire(ECOUTE,{humeur:'ecoute'});parler(ECOUTE,{force:true});return}catch(x){}}
       S.ecoutePret=performance.now()+1500;return d0.apply(this,arguments)}}
+  window.ClipiaVisage.reveiller=()=>{besoin=true;dit=0};
 }
+})();
+
+/* ── « Clipia ! » : quand l'appli est ouverte et au repos, elle guette son nom en silence ──
+   Elle répond « Je t'écoute », la sphère orange apparaît sur son torse et la conversation
+   commence. « Clipia, crée une image de chat » lance directement la demande.
+   Il faut l'APK 11.3 ou plus (écoute sans bip) ; réglable avec la clé clipia.motReveil. */
+(function(){
+const N=(()=>{try{return NATIF}catch(e){return null}})();const V=window.__clipiaVoix;
+if(!N||typeof N.veiller!=='function'||!V||typeof E==='undefined')return;
+const MOT=/\b(?:ok |hey |he |eh |dis )?(?:c|k)l+i+p+(?:\s|-)?(?:i|y|e)?a\b/;
+const motsN=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9' -]+/g,' ').replace(/\s+/g,' ').trim();
+const actif=()=>M.lire('motReveil',true);
+const visible=()=>{const v=document.querySelector('.vue.on');return !v||v.id==='v-accueil'||v.id==='v-parler'};
+const libre=()=>actif()&&document.visibilityState==='visible'&&!E.conversation&&!E.parle&&!E.ecoute&&!E.occupe&&!E.creation&&!E.guet&&!E.veille&&
+  !document.getElementById('intro')&&!document.querySelector('#assist.on')&&!document.getElementById('diapo')&&!window.__clipiaVerrou&&visible();
+let pause=0;
+function veiller(){if(!libre()||Date.now()<pause)return;E.veille=true;try{N.veiller()}catch(e){E.veille=false}}
+function finVeille(){if(!E.veille)return;E.veille=false;try{N.annulerEcoute()}catch(e){}}
+function reveil(t){const m=motsN(t),i=m.search(MOT);let reste=i>=0?m.slice(i).replace(MOT,'').trim():'';
+  finVeille();try{if(typeof changerVue==='function'&&!document.getElementById('v-parler').classList.contains('on'))changerVue('parler')}catch(e){}
+  if(reste.split(' ').length>=2){E.conversation=true;try{majMode();demander(reste)}catch(e){}}
+  else{E.conversation=false;try{if(window.ClipiaVisage.reveiller)ClipiaVisage.reveiller();demarrerEcoute()}catch(e){}E.conversation=true;try{majMode()}catch(e){}}}
+const o={debut:V.debut,partiel:V.partiel,final:V.final,erreur:V.erreur};
+V.debut=function(){if(E.veille)return;return o.debut.apply(this,arguments)};
+V.partiel=function(t){if(E.veille){if(MOT.test(motsN(t)))reveil(t);return}return o.partiel.apply(this,arguments)};
+V.final=function(t){if(E.veille){E.veille=false;if(MOT.test(motsN(t)))reveil(t);return}return o.final.apply(this,arguments)};
+V.erreur=function(c){if(E.veille){E.veille=false;if(c==='not-allowed'||c==='indisponible')pause=Date.now()+600000;else if(c==='occupe')pause=Date.now()+1500;return}return o.erreur.apply(this,arguments)};
+/* toute autre action vocale passe avant la veille */
+['demarrerEcoute','parler'].forEach(n=>{try{const f=n==='parler'?parler:demarrerEcoute,g=function(){finVeille();return f.apply(this,arguments)};if(n==='parler')parler=g;else demarrerEcoute=g}catch(e){}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')finVeille()});
+setInterval(veiller,1200);
 })();
