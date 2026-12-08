@@ -69,6 +69,7 @@ import * as distant from './noyau/acces-distant.js';
 import { creerVitrine } from './vitrine.js';
 import { creerGmailAppli, envoyerSmtp, construireMime } from './gmail-appli.js';
 import { creerFacturation } from './facturation.js';
+import { creerTeam } from './team.js';
 import * as appareils from './noyau/appareils.js';
 import * as chatTel from './noyau/chat-telephone.js';
 import * as auditMod from './noyau/audit.js';
@@ -287,12 +288,21 @@ const facturation = creerFacturation({ dossier: DATA_DIR, envoyerMail: async ({ 
   if (!id.adresse || !id.motDePasse) throw new Error('Gmail n\'est pas relié au serveur (Réglages d\'envoi).');
   await envoyerSmtp(id, [a, copie].filter(Boolean), construireMime({ a, sujet, texte, pieces }));
 } });
+const team = creerTeam({
+  dossier: DATA_DIR,
+  appareilProprietaire: (req) => !distant.estDistant(req) || distant.jetonValide(req.headers.authorization),
+  envoyerMail: async ({ a, sujet, texte }) => {
+    const id = { adresse: vault.get('GMAIL_ADRESSE'), motDePasse: vault.get('GMAIL_MDP_APPLI') };
+    if (!id.adresse || !id.motDePasse) throw new Error('La boîte Gmail de Clipia n\'est pas connectée : partage le lien toi-même.');
+    await envoyerSmtp(id, a, construireMime({ a, sujet, texte }));
+  }
+});
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
   // CORS : utile pour le mode desktop/Android qui sert l'interface depuis un autre origine
   res.setHeader('access-control-allow-origin', env('CORS_ORIGIN', '*'));
-  res.setHeader('access-control-allow-headers', 'content-type, authorization, stripe-signature, x-clipia-ext');
+  res.setHeader('access-control-allow-headers', 'content-type, authorization, stripe-signature, x-clipia-ext, x-clipia-session');
   res.setHeader('access-control-allow-methods', 'GET,POST,PUT,DELETE,OPTIONS');
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   if (vitrine.publique(req, res, p, url)) return;   // maquettes envoyées aux prospects : publiques, isolées (CSP sandbox)
@@ -311,7 +321,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/telephone-icone.svg') { res.writeHead(200, { 'content-type': 'image/svg+xml' }); return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#070b16"/><defs><radialGradient id="g" cx=".35" cy=".3"><stop offset="0" stop-color="#e3dcff"/><stop offset=".5" stop-color="#7c5cff"/><stop offset="1" stop-color="#2a1a7a"/></radialGradient></defs><circle cx="256" cy="256" r="150" fill="url(#g)"/></svg>'); }
     if (p === '/telephone-sw.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end("self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('fetch',()=>{});"); }
     if (p === '/chat-pc.js') return serveStatic(res, path.join(WEB, 'chat-pc.js'), req);
-    if (p !== '/api/appairage/valider' && !distant.jetonValide(req.headers.authorization)) { res.writeHead(401, { 'content-type': 'application/json', 'www-authenticate': 'Bearer' }); return res.end(JSON.stringify({ erreur: 'Jeton manquant ou invalide.' })); }
+    if (p !== '/api/appairage/valider' && !p.startsWith('/api/team/') && !distant.jetonValide(req.headers.authorization)) { res.writeHead(401, { 'content-type': 'application/json', 'www-authenticate': 'Bearer' }); return res.end(JSON.stringify({ erreur: 'Jeton manquant ou invalide.' })); }
   }
   if (distant.cheminTelephone(p) && !distantReq) {
     if (p === '/telephone' || p === '/telephone/') return serveStatic(res, path.join(WEB, 'telephone.html'), req);
@@ -320,6 +330,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (p.startsWith('/api/telephone/vitrine/') && await vitrine.telephone(req, res, p, jbody, json)) return;
   if (p.startsWith('/api/telephone/gmail/') && await gmailAppli(req, res, p, url, jbody, json)) return;
+  if (p.startsWith('/api/team/') && await team.routes(req, res, p, url, jbody, json)) return;   // comptes de la team : session propre à chaque membre
   if (p.startsWith('/api/telephone/facturation/') && await facturation.routes(req, res, p, url, jbody, json)) return;
   if (RESEAU) {
     const ck = /(?:^|; )clipia_code=(\d+)/.exec(req.headers.cookie || '');
