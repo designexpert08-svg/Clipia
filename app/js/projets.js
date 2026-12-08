@@ -190,6 +190,7 @@ const css=document.createElement('style');css.textContent=`
 .pj-cr{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .pj-cr .cr .ap{aspect-ratio:4/3;background:#fff;position:relative;display:block;text-align:center;line-height:3}.pj-cr .cr .ap img{position:absolute;inset:0}.pj-cr .cr .ap iframe{position:absolute;left:0;top:0;width:400%;height:400%;border:0;transform:scale(.25);transform-origin:0 0;pointer-events:none}
 .pj-prog{font-size:13px;color:var(--cyan);margin:6px 0}
+#pProjets input[type=time]{width:100%;padding:12px 13px;border-radius:13px;border:1px solid var(--bord);background:var(--carte);color:var(--texte);font:inherit;font-size:16px;color-scheme:dark}
 .pj-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}.pj-stats div{background:var(--carte);border:1px solid var(--bord);border-radius:12px;padding:8px 4px;text-align:center}.pj-stats b{display:block;font-size:18px}.pj-stats span{font-size:11px;color:var(--doux)}
 `;document.head.appendChild(css);
 
