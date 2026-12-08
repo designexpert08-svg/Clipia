@@ -299,7 +299,9 @@ charger('face');
 /* ── quand elle parle : on lit son texte (bouche et humeur) ─────────────── */
 if(typeof parler==='function'){
   const ECOUTE="Je t'écoute.";let besoin=true,dit=0;
-  const p0=parler;parler=function(t,vx){try{dire(nettoyerParole?nettoyerParole(t):t);if(String(t)!==ECOUTE)besoin=true}catch(e){}return p0.apply(this,arguments)};
+  const p0=parler;parler=function(t,vx){/* toujours la même vitesse : celle des réglages (1 par défaut), jamais celle d'un agent */
+    try{vx=Object.assign({},vx||{});const e=E_();vx.vitesse=(e&&e.vitesse)||1}catch(e){}
+    try{dire(nettoyerParole?nettoyerParole(t):t);if(String(t)!==ECOUTE)besoin=true}catch(e){}return p0.call(this,t,vx)};
   /* c'est à toi : la sphère orange apparaît au milieu de son torse et elle dit « Je t'écoute » */
   if(typeof demarrerEcoute==='function'){const d0=demarrerEcoute;
     demarrerEcoute=function(){const e=E_();

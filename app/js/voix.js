@@ -49,7 +49,7 @@ async function synthIA(texte,c,style){
   const cleC=[c.moteur,genre,c.ambiance,c.langue,style||'',texte].join('|');if(CACHE.has(cleC))return CACHE.get(cleC);
   let blob;
   if(c.moteur==='gemini'){
-    const corps=v=>JSON.stringify({contents:[{role:'user',parts:[{text:texte,speech_metadata:{style:amb[2]+(style?', '+style:'')+'. Speak in '+L[3]+' with natural human intonation.'}}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{voice:v}}}});
+    const corps=v=>JSON.stringify({contents:[{role:'user',parts:[{text:texte,speech_metadata:{style:amb[2]+(style?', '+style:'')+'. Speak in '+L[3]+' with natural human intonation, at a steady, moderate pace from start to finish: never speed up or rush.'}}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{voice:v}}}});
     let r=null;for(const mod of ['gemini-3.8-flash-tts','gemini-3.8-flash-lite-tts']){
       r=await net(`https://generativelanguage.googleapis.com/v1beta/models/${mod}:generateContent`,{method:'POST',headers:{'x-goog-api-key':E.cles.gemini,'Content-Type':'application/json'},body:corps(GEMINI[genre][c.ambiance]||'Sulafat'),delai:60000});
       if(r.ok||r.status===401||r.status===403)break}
@@ -58,7 +58,7 @@ async function synthIA(texte,c,style){
     blob=/wav|riff/i.test(d.mimeType||'')?b64blob(d.data,'audio/wav'):enWav(d.data)}
   else if(c.moteur==='elevenlabs'){
     const v=c.eleven||ELEVEN[genre];
-    const r=await net(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(v)}?output_format=mp3_44100_128`,{method:'POST',headers:{'xi-api-key':E.cles.elevenlabs,'Content-Type':'application/json',Accept:'audio/mpeg'},body:JSON.stringify({text:texte.slice(0,4900),model_id:'eleven_v3',language_code:L[0],voice_settings:{stability:STAB[c.ambiance]||.5,similarity_boost:.75}}),binaire:true,delai:60000});
+    const r=await net(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(v)}?output_format=mp3_44100_128`,{method:'POST',headers:{'xi-api-key':E.cles.elevenlabs,'Content-Type':'application/json',Accept:'audio/mpeg'},body:JSON.stringify({text:texte.slice(0,4900),model_id:'eleven_v3',language_code:L[0],voice_settings:{stability:STAB[c.ambiance]||.5,similarity_boost:.75,speed:1}}),binaire:true,delai:60000});
     if(!r.ok)throw erreur(r,'ElevenLabs');blob=r.blob}
   else if(c.moteur==='grok'){
     const r=await net('https://api.x.ai/v1/tts',{method:'POST',headers:{Authorization:'Bearer '+E.cles.xai,'Content-Type':'application/json'},body:JSON.stringify({text:texte,language:L[0],voice_id:GROK[genre][c.ambiance]||'eve',output_format:{codec:'mp3',sample_rate:24000}}),delai:60000});
