@@ -16,11 +16,13 @@ const norm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''
 const E_=()=>{try{return E}catch(e){return null}};
 
 /* ── images et repères du visage (en pixels de l'image 1080 × 606) ───────── */
-const IMG={face:'img/clipia-face.jpg',profil:'img/clipia-profil.jpg',tq:'img/clipia-troisquarts.jpg'};
-const L={mc:[541,331],mw:39,el:[490,230],er:[591,230],es:[23,10],hc:[541,262],piv:[541,430],hr:150,chin:388,
+const IMG={face:'img/clipia-face-hd.jpg',profil:'img/clipia-profil.jpg',tq:'img/clipia-troisquarts.jpg'};
+const L={mc:[541,330],mw:37,el:[490,230],er:[591,230],es:[23,10],hc:[541,262],piv:[541,430],hr:150,chin:362,
   torse:[541,552],tete:[541,236],ancre:[541,280]};
 /* repères pour la rotation de la tête : milieu des yeux et bouche de chaque image */
 const ALIGNE={profil:{ancre:[725,298],d:185},tq:{ancre:[617,302],d:156},face:{ancre:[540.5,280.5],d:101}};
+/* vidéo de l'intro (Clipia tourne la tête) : pixel (x,y) de la vidéo → repère du visage = VID.s*(x-VID.cx)+540.5, VID.s*(y-VID.cy)+230 */
+const VID={src:'img/clipia-intro.mp4',s:101/124,cx:640,cy:272.2,w:1280,h:720};
 const images={};
 function charger(n){if(images[n])return images[n];const i=new Image();i.decoding='async';i.src=IMG[n];images[n]=i;return i}
 const pret=n=>{const i=charger(n);return i.complete&&i.naturalWidth>0};
@@ -28,13 +30,13 @@ const pret=n=>{const i=charger(n);return i.complete&&i.naturalWidth>0};
 /* ── rendu WebGL du visage ─────────────────────────────────────────────── */
 const VS='attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
 const FS=`precision highp float;
-uniform sampler2D T;uniform vec2 TS;uniform vec4 CROP;
+uniform sampler2D T;uniform vec2 TS;uniform vec4 CROP;uniform float SC;
 uniform float JAW,WIDE,ROUND,SMILE,SAD,ANGRY,SURP,BLL,BLR,GLOW,VIG;
 uniform vec2 GAZE;uniform vec3 HEAD;
 uniform vec2 MC,EL,ER,ES,HC,PIV;uniform float MW,HR,CHIN;
 varying vec2 v;
 float g(vec2 p,vec2 c,float s){vec2 d=p-c;return exp(-dot(d,d)/(2.*s*s));}
-vec3 tx(vec2 p){return texture2D(T,clamp(p,vec2(1.),TS-1.)/TS).rgb;}
+vec3 tx(vec2 p){return texture2D(T,clamp(p*SC,vec2(1.),TS-1.)/TS).rgb;}
 void paupiere(inout vec3 col,vec2 q,vec2 c,float b){
   if(b<.02)return;vec2 r=(q-c)/ES;float ax=abs(r.x);if(ax>1.25)return;
   float m=min(ax,1.);float h=sqrt(max(0.,1.-m*m));
@@ -96,7 +98,7 @@ function initGL(){
     if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(prog));
     gl.useProgram(prog);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
     const loc=gl.getAttribLocation(prog,'a');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
-    ['T','TS','CROP','JAW','WIDE','ROUND','SMILE','SAD','ANGRY','SURP','BLL','BLR','GLOW','VIG','GAZE','HEAD','MC','EL','ER','ES','HC','PIV','MW','HR','CHIN'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+    ['T','TS','SC','CROP','JAW','WIDE','ROUND','SMILE','SAD','ANGRY','SURP','BLL','BLR','GLOW','VIG','GAZE','HEAD','MC','EL','ER','ES','HC','PIV','MW','HR','CHIN'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
     glc.addEventListener('webglcontextlost',e=>{e.preventDefault();gl=null;texOk=false});
     return true}catch(e){console.warn('[visage]',e.message);glKo=true;gl=null;return false}}
 function rendre(P,crop,w,h){
@@ -108,7 +110,7 @@ function rendre(P,crop,w,h){
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);texOk=true}
   w=Math.max(8,Math.round(w));h=Math.max(8,Math.round(h));if(glc.width!==w||glc.height!==h){glc.width=w;glc.height=h}
   gl.viewport(0,0,w,h);gl.useProgram(prog);gl.uniform1i(U.T,0);
-  gl.uniform2f(U.TS,images.face.naturalWidth,images.face.naturalHeight);gl.uniform4f(U.CROP,crop[0],crop[1],crop[2],crop[3]);
+  gl.uniform2f(U.TS,images.face.naturalWidth,images.face.naturalHeight);gl.uniform1f(U.SC,images.face.naturalWidth/1080);gl.uniform4f(U.CROP,crop[0],crop[1],crop[2],crop[3]);
   const f=(n,v)=>gl.uniform1f(U[n],v),f2=(n,a)=>gl.uniform2f(U[n],a[0],a[1]);
   f('JAW',P.jaw);f('WIDE',P.wide);f('ROUND',P.round);f('SMILE',P.smile);f('SAD',P.sad);f('ANGRY',P.angry);f('SURP',P.surp);
   f('BLL',P.blink);f('BLR',P.blink);f('GLOW',P.glow);f('VIG',P.vig==null?.72:P.vig);f2('GAZE',P.gaze);gl.uniform3f(U.HEAD,P.head[0],P.head[1],P.head[2]);
@@ -260,7 +262,7 @@ function sphereOrange(c,x,y,R,vis,ts,niv){
   c.restore()}
 
 /* repli sans WebGL : l'image fixe, et une bouche qui s'ouvre par-dessus */
-function repli(c,crop,x,y,w,h){const i=images.face;if(!pret('face'))return;c.save();c.drawImage(i,crop[0],crop[1],crop[2],crop[3],x,y,w,h);
+function repli(c,crop,x,y,w,h){const i=images.face;if(!pret('face'))return;const q=i.naturalWidth/1080;c.save();c.drawImage(i,crop[0]*q,crop[1]*q,crop[2]*q,crop[3]*q,x,y,w,h);
   const k=w/crop[2],mx=x+(L.mc[0]-crop[0])*k,my=y+(L.mc[1]-crop[1])*k;if(S.jaw>1){c.fillStyle='rgba(30,8,20,.85)';c.beginPath();c.ellipse(mx,my+S.jaw*k*.4,L.mw*k*.7,S.jaw*k*.5,0,0,TAU);c.fill()}c.restore()}
 
 /* dessine Clipia dans un contexte 2D : (X,Y) = centre du visage à l'écran, k = échelle (px écran par px d'image) */
@@ -290,7 +292,7 @@ function dire(t,o){S.texte=String(t||'');S.syl=null;S.attendIA=performance.now()
 function suivreAudio(a){S.audio=a;S.env=enveloppe(a.currentSrc||a.src);S.audioT=performance.now();if(!S.attendIA)S.attendIA=S.audioT-1}
 try{const pl=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){try{if(this instanceof HTMLAudioElement&&!this.isConnected)suivreAudio(this)}catch(e){}return pl.apply(this,arguments)}}catch(e){}
 
-window.ClipiaVisage={L,ALIGNE,IMG,images,charger,pret,dessiner,rendre,params,maj,dire,humeur:mettreHumeur,humeurDe,suivreAudio,fluide,decorOrbes,aureoles,sphereOrange,
+window.ClipiaVisage={L,ALIGNE,IMG,VID,images,charger,pret,dessiner,rendre,params,maj,dire,humeur:mettreHumeur,humeurDe,suivreAudio,fluide,decorOrbes,aureoles,sphereOrange,
   /* pour l'intro : forcer « elle parle » pendant ms millisecondes */
   parlerPendant(ms){S.forceFin=performance.now()+ms;S.parleDepuis=performance.now()},
   utilisable:()=>!glKo||pret('face'),etat:S};
@@ -300,7 +302,7 @@ charger('face');
 if(typeof parler==='function'){
   const ECOUTE="Je t'écoute.";let besoin=true,dit=0;
   const p0=parler;parler=function(t,vx){/* toujours la même vitesse : celle des réglages (1 par défaut), jamais celle d'un agent */
-    try{vx=Object.assign({},vx||{});const e=E_();vx.vitesse=(e&&e.vitesse)||1}catch(e){}
+    try{vx=Object.assign({},vx||{});const e=E_();vx.vitesse=(e&&e.vitesse)||1;/* voix de femme adulte : un peu plus grave que la voix du téléphone par défaut */if(!(e&&e.agentActif))vx.hauteur=Math.min(vx.hauteur||1,.9)}catch(e){}
     try{dire(nettoyerParole?nettoyerParole(t):t);if(String(t)!==ECOUTE)besoin=true}catch(e){}return p0.call(this,t,vx)};
   /* c'est à toi : la sphère orange apparaît au milieu de son torse et elle dit « Je t'écoute » */
   if(typeof demarrerEcoute==='function'){const d0=demarrerEcoute;
