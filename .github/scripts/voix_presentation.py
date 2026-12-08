@@ -40,6 +40,8 @@ OPTS = dict(device_map="cpu", dtype=torch.float32)
 
 # Toutes les phrases au même rythme posé (syllabes par seconde) : elle ne s'emballe jamais.
 RYTHME = float(os.environ.get("RYTHME") or 4.6)
+# Voix un peu plus grave, de femme mûre (1 = hauteur d'origine).
+GRAVE = float(os.environ.get("GRAVE") or 0.93)
 
 
 def syllabes(texte):
@@ -58,7 +60,7 @@ def mp3(wav, sr, dest, texte=""):
         r = max(r, 5.0)
     tempo = min(1.05, max(0.78, RYTHME / r))
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(tmp), "-af",
-                    f"silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse,atempo={tempo:.4f},loudnorm=I=-16:TP=-1.5",
+                    f"silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse,asetrate={sr * GRAVE:.0f},aresample={sr},atempo={tempo / GRAVE:.4f},loudnorm=I=-16:TP=-1.5",
                     "-ar", "24000", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "64k", str(dest)], check=True)
     tmp.unlink()
 
@@ -111,10 +113,14 @@ pretes = []
 for p in PHRASES:
     t1 = time.time()
     try:
-        wavs, sr = modele.generate_voice_clone(text=p["texte"], language=LANGUE, voice_clone_prompt=invite)
+        # Limite de longueur (12 jetons par seconde) : sans elle, une phrase peut partir en boucle pendant des heures.
+        limite = int(12 * (syllabes(p["texte"]) / 3.0 + 4))
+        wavs, sr = modele.generate_voice_clone(text=p["texte"], language=LANGUE, voice_clone_prompt=invite, max_new_tokens=limite)
+        if len(wavs[0]) / sr > limite / 12 - 1:   # coupée à la limite : elle a dérivé, on recommence une fois
+            wavs, sr = modele.generate_voice_clone(text=p["texte"], language=LANGUE, voice_clone_prompt=invite, max_new_tokens=limite)
         hp = hauteur(wavs[0], sr)
         if hp > HAUTEUR_MAX + 35 and not IMPOSEE.exists():   # la phrase a dérivé vers une voix trop aiguë : on réessaie une fois
-            wavs, sr = modele.generate_voice_clone(text=p["texte"], language=LANGUE, voice_clone_prompt=invite)
+            wavs, sr = modele.generate_voice_clone(text=p["texte"], language=LANGUE, voice_clone_prompt=invite, max_new_tokens=limite)
             hp = hauteur(wavs[0], sr)
         mp3(wavs[0], sr, VOIX / f"{p['id']}.mp3", p["texte"])
         pretes.append(p["id"])
