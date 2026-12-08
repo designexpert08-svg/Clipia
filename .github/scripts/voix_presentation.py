@@ -113,10 +113,14 @@ pretes = []
 for p in PHRASES:
     t1 = time.time()
     try:
-        wavs, sr = modele.generate_voice_clone(text=p["texte"], language=LANGUE, voice_clone_prompt=invite)
+        # Limite de longueur (12 jetons par seconde) : sans elle, une phrase peut partir en boucle pendant des heures.
+        limite = int(12 * (syllabes(p["texte"]) / 3.0 + 4))
+        wavs, sr = modele.generate_voice_clone(text=p["texte"], language=LANGUE, voice_clone_prompt=invite, max_new_tokens=limite)
+        if len(wavs[0]) / sr > limite / 12 - 1:   # coupée à la limite : elle a dérivé, on recommence une fois
+            wavs, sr = modele.generate_voice_clone(text=p["texte"], language=LANGUE, voice_clone_prompt=invite, max_new_tokens=limite)
         hp = hauteur(wavs[0], sr)
         if hp > HAUTEUR_MAX + 35 and not IMPOSEE.exists():   # la phrase a dérivé vers une voix trop aiguë : on réessaie une fois
-            wavs, sr = modele.generate_voice_clone(text=p["texte"], language=LANGUE, voice_clone_prompt=invite)
+            wavs, sr = modele.generate_voice_clone(text=p["texte"], language=LANGUE, voice_clone_prompt=invite, max_new_tokens=limite)
             hp = hauteur(wavs[0], sr)
         mp3(wavs[0], sr, VOIX / f"{p['id']}.mp3", p["texte"])
         pretes.append(p["id"])
