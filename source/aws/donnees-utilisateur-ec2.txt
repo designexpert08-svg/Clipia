@@ -1,0 +1,58 @@
+Content-Type: multipart/mixed; boundary="CLIPIA"
+MIME-Version: 1.0
+
+--CLIPIA
+Content-Type: text/cloud-config; charset="us-ascii"
+
+cloud_final_modules:
+- [scripts-user, always]
+
+--CLIPIA
+Content-Type: text/x-shellscript; charset="us-ascii"
+
+#!/bin/bash
+# Clipia sur AWS : 8 agents + Clipia (cerveau) sur une machine Ubuntu 24.04.
+# Tourne à CHAQUE démarrage : redémarrer la machine = mettre Clipia à jour (dernière version de main).
+exec > >(tee -a /var/log/clipia.log) 2>&1
+dire() { echo "CLIPIA: $*" | tee /dev/console; }
+dire "démarrage et mise à jour"
+command -v docker >/dev/null || { apt-get update -y; apt-get install -y docker.io git curl; }
+systemctl enable --now docker
+docker network create clipia 2>/dev/null || true
+if [ -d /opt/clipia/.git ]; then
+  git -C /opt/clipia fetch --depth 1 origin main && git -C /opt/clipia reset --hard origin/main
+else
+  git clone --depth 1 https://github.com/designexpert08-svg/Clipia /opt/clipia
+fi
+dire "fabrication de la machine (long la première fois, rapide ensuite)"
+docker build --build-arg CERVEAU=1 -t clipia-machines /opt/clipia/source/postes-linux
+A="clipia:Clipia,leo:Léo,filou:Filou,hulotte:Hulotte"
+A="$A,bricole:Bricole,pixel:Pixel,plume:Plume"
+A="$A,caramel:Caramel,zen:Zen"
+docker rm -f machines >/dev/null 2>&1
+docker run -d --name machines --restart unless-stopped \
+  --network clipia --shm-size=2g \
+  -e PORT=8100 -e CERVEAU=1 -e OLLAMA_MODELES=qwen3:4b \
+  -e POSTES="$A" \
+  -v clipia-agents:/home/agent \
+  -v clipia-modeles:/opt/modeles clipia-machines
+M=http://169.254.169.254/latest
+T=$(curl -sX PUT $M/api/token \
+  -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
+IP=$(curl -s -H "X-aws-ec2-metadata-token: $T" \
+  $M/meta-data/public-ipv4)
+DOM="${IP//./-}.sslip.io"
+docker rm -f https >/dev/null 2>&1
+docker run -d --name https --restart unless-stopped \
+  --network clipia -p 80:80 -p 443:443 \
+  -v clipia-https:/data caddy:2 \
+  caddy reverse-proxy --from "$DOM" --to machines:8100
+rm -f /etc/cron.d/clipia-https
+for i in $(seq 1 60); do
+  J=$(docker logs machines 2>&1 | grep -o "jeton des.*" | tail -1)
+  [ -n "$J" ] && break; sleep 5
+done
+dire "adresse https://$DOM"
+dire "$J"
+dire "prête"
+--CLIPIA--
