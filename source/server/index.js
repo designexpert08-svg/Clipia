@@ -70,6 +70,7 @@ import { creerVitrine } from './vitrine.js';
 import { creerGmailAppli, envoyerSmtp, construireMime } from './gmail-appli.js';
 import { creerFacturation } from './facturation.js';
 import { creerTeam } from './team.js';
+import { creerStreamComptes } from './stream-comptes.js';
 import { creerVente } from './vente.js';
 import { creerDashboard } from './dashboard.js';
 import * as appareils from './noyau/appareils.js';
@@ -139,7 +140,7 @@ function ffmpegPresent() {
 
 const MIME = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8',
   '.json':'application/json', '.png':'image/png', '.jpg':'image/jpeg', '.svg':'image/svg+xml', '.mp4':'video/mp4',
-  '.mp3':'audio/mpeg', '.wav':'audio/wav', '.webm':'video/webm', '.ico':'image/x-icon', '.woff2':'font/woff2' , '.pdf':'application/pdf', '.jpeg':'image/jpeg', '.webp':'image/webp', '.md':'text/markdown; charset=utf-8', '.txt':'text/plain; charset=utf-8', '.csv':'text/csv; charset=utf-8', '.zip':'application/zip' };
+  '.mp3':'audio/mpeg', '.wav':'audio/wav', '.webm':'video/webm', '.ico':'image/x-icon', '.woff2':'font/woff2' , '.pdf':'application/pdf', '.jpeg':'image/jpeg', '.webp':'image/webp', '.md':'text/markdown; charset=utf-8', '.txt':'text/plain; charset=utf-8', '.csv':'text/csv; charset=utf-8', '.zip':'application/zip', '.webmanifest':'application/manifest+json' };
 
 const json = (res, data, code = 200) => {
   const b = JSON.stringify(data);
@@ -309,16 +310,22 @@ const vente = creerVente({ dossier: DATA_DIR,
     if (!id.adresse || !id.motDePasse) throw new Error('L\'envoi d\'e-mails n\'est pas configuré sur le serveur.');
     await envoyerSmtp(id, [a], construireMime({ a, sujet, texte }));
   } });
+const streamComptes = creerStreamComptes({ dossier: DATA_DIR, googleClientId: () => env('STREAM_GOOGLE_CLIENT_ID', '') });   // Clipia Stream : comptes des spectateurs (identifiant + mot de passe, ou Google)
+const STREAM_WEB = path.join(ROOT, '..', 'stream');   // l'appli Clipia Stream (aussi publiée sur GitHub Pages)
 const dashboard = creerDashboard({ dossier: DATA_DIR, vault, activite, clients: () => facturation.base().clients });   // Dashboard Clipia X10 : vue de toutes les applis + réglages par prompt
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
   // CORS : utile pour le mode desktop/Android qui sert l'interface depuis un autre origine
   res.setHeader('access-control-allow-origin', env('CORS_ORIGIN', '*'));
-  res.setHeader('access-control-allow-headers', 'content-type, authorization, stripe-signature, x-clipia-ext, x-clipia-session');
+  res.setHeader('access-control-allow-headers', 'content-type, authorization, stripe-signature, x-clipia-ext, x-clipia-session, x-clipia-stream');
   res.setHeader('access-control-allow-methods', 'GET,POST,PUT,DELETE,OPTIONS');
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   if (vitrine.publique(req, res, p, url)) return;   // maquettes envoyées aux prospects : publiques, isolées (CSP sandbox)
+  // Clipia Stream : appli publique (installable) et comptes des spectateurs, chacun avec sa propre session
+  if (p.startsWith('/api/stream/') && await streamComptes.routes(req, res, p, async r => { const b = await body(r, 20_000); return b.length ? JSON.parse(b.toString('utf8')) : {}; }, json)) return;
+  if (p === '/stream') { res.writeHead(301, { location: '/stream/' }); return res.end(); }
+  if (p.startsWith('/stream/')) { const f = path.join(STREAM_WEB, path.normalize(p.slice('/stream/'.length) || 'index.html').replace(/^(\.\.[/\\])+/, '')); return serveStatic(res, f.startsWith(STREAM_WEB + path.sep) ? f : path.join(STREAM_WEB, 'index.html'), req); }
 
   // X10 : Clipia est gratuite. Aucun verrou ; seule l'option développeur (code) débloque les outils de développement.
 

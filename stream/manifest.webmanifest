@@ -1,0 +1,25 @@
+{
+  "id": "/clipia/stream/",
+  "name": "Clipia Stream",
+  "short_name": "Clipia Stream",
+  "description": "Clipia Stream : radios, TV en direct, replay, vidéos et podcasts légaux, au même endroit, avec ton compte (identifiant ou Google).",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#070915",
+  "theme_color": "#070915",
+  "categories": ["entertainment", "music", "video"],
+  "icons": [
+    { "src": "icones/stream-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icones/stream-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icones/stream-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Radios en direct", "short_name": "Radios", "url": "./#radio", "icons": [{ "src": "icones/stream-192.png", "sizes": "192x192" }] },
+    { "name": "Mes favoris", "short_name": "Favoris", "url": "./#favoris", "icons": [{ "src": "icones/stream-192.png", "sizes": "192x192" }] }
+  ]
+}
