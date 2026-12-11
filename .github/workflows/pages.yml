@@ -1,11 +1,11 @@
 name: Publier le site du téléphone
 
-# Met en ligne app/, app-plus/ et dashboard/ sur https://designexpert08-svg.github.io/Clipia/
+# Met en ligne app/, app-plus/, dashboard/ et stream/ sur https://designexpert08-svg.github.io/Clipia/
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['app/**', 'app-plus/**', 'dashboard/**', '.github/workflows/pages.yml']
+    paths: ['app/**', 'app-plus/**', 'dashboard/**', 'stream/**', '.github/workflows/pages.yml']
 
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
       - name: Preparer le site
         run: |
           mkdir -p _site
-          cp -r app app-plus dashboard _site/
+          cp -r app app-plus dashboard stream _site/
           printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=app/"><title>Clipia</title><a href="app/">Ouvrir Clipia</a>\n' > _site/index.html
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
