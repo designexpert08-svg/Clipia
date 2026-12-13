@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clipia · tous les liens</title>
+<style>
+  :root { color-scheme: light dark; --fond:#0f1020; --carte:#1b1d36; --texte:#f2f2f7; --doux:#a9abc7; --accent:#7c6cff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--fond); color:var(--texte); }
+  main { max-width:960px; margin:0 auto; padding:48px 20px 64px; }
+  h1 { font-size:2rem; margin:0 0 8px; }
+  p.intro { color:var(--doux); margin:0 0 32px; }
+  .grille { display:grid; gap:16px; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); }
+  a.carte { display:block; padding:20px; border-radius:14px; background:var(--carte); color:inherit; text-decoration:none; border:1px solid #2b2e52; transition:border-color .15s, transform .15s; }
+  a.carte:hover, a.carte:focus-visible { border-color:var(--accent); transform:translateY(-2px); outline:none; }
+  .carte h2 { font-size:1.15rem; margin:0 0 6px; }
+  .carte p { margin:0; color:var(--doux); font-size:.95rem; }
+  .carte span { display:inline-block; margin-top:12px; color:var(--accent); font-weight:600; font-size:.9rem; }
+  footer { margin-top:40px; color:var(--doux); font-size:.85rem; }
+  footer a { color:var(--doux); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Clipia</h1>
+  <p class="intro">Toutes les applis et tous les sites du projet, en ligne.</p>
+  <div class="grille">
+    <a class="carte" href="app/"><h2>Clipia X10.1</h2><p>L'assistante IA sur téléphone et ordinateur, installable depuis le navigateur.</p><span>Ouvrir l'appli</span></a>
+    <a class="carte" href="app-plus/"><h2>Clipia X10 Plus</h2><p>La version complète de l'appli, avec l'APK Android à télécharger.</p><span>Ouvrir l'appli</span></a>
+    <a class="carte" href="dashboard/"><h2>Dashboard Clipia X10</h2><p>Résultats, audit des agents, contacts clients et réglages par prompt.</p><span>Ouvrir le dashboard</span></a>
+    <a class="carte" href="stream/"><h2>Clipia Stream</h2><p>Radios, TV en direct, replay, musique et podcasts, avec inscription et connexion.</p><span>Ouvrir Clipia Stream</span></a>
+    <a class="carte" href="maquettes/"><h2>Maquettes Flize · WebRénov</h2><p>Les maquettes de sites des entreprises de Flize, avec filtres par métier.</p><span>Voir les maquettes</span></a>
+    <a class="carte" href="maquettes/m/"><h2>Maquettes de gîtes</h2><p>Les maquettes de sites de gîtes, classées par date.</p><span>Voir les gîtes</span></a>
+  </div>
+  <footer>Code source : <a href="https://github.com/designexpert08-svg/Clipia">github.com/designexpert08-svg/Clipia</a></footer>
+</main>
+</body>
+</html>
