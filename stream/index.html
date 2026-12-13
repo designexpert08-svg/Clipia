@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Clipia Stream</title>
+<meta name="description" content="Clipia Stream : radios, TV en direct, replay, vidéos et podcasts légaux, au même endroit. Installable sur téléphone, tablette et ordinateur.">
+<meta name="theme-color" content="#070915">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/stream-32.png">
+<link rel="apple-touch-icon" href="icones/stream-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Clipia Stream">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Écran d'accueil : connexion / inscription -->
+<section id="ecranCompte" class="ecran" hidden>
+  <div class="carte-compte">
+    <img src="icones/stream-192.png" alt="" class="logo">
+    <h1>Clipia <span>Stream</span></h1>
+    <p class="sous">Radios, TV en direct, replay et podcasts, sur tous tes écrans.</p>
+
+    <div id="zoneGoogle" class="zone-google" hidden>
+      <div id="boutonGoogle"></div>
+      <div class="ou"><span>ou</span></div>
+    </div>
+
+    <div class="onglets" role="tablist">
+      <button role="tab" id="ongConnexion" class="on" aria-selected="true">Se connecter</button>
+      <button role="tab" id="ongInscription" aria-selected="false">Créer un compte</button>
+    </div>
+
+    <form id="formConnexion" autocomplete="on" novalidate>
+      <label>Identifiant ou e-mail<input name="identifiant" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
+      <label>Mot de passe<input name="motDePasse" type="password" autocomplete="current-password" required></label>
+      <button class="principal" type="submit">Se connecter</button>
+    </form>
+
+    <form id="formInscription" autocomplete="on" novalidate hidden>
+      <label>Identifiant<input name="identifiant" autocomplete="username" required autocapitalize="none" spellcheck="false" pattern="[a-z0-9][a-z0-9._\-]{2,29}" placeholder="ex. marie.d"></label>
+      <label>Adresse e-mail<input name="email" type="email" autocomplete="email" required></label>
+      <label>Nom affiché <small>(facultatif)</small><input name="nom" autocomplete="nickname" maxlength="40"></label>
+      <label>Mot de passe<input name="motDePasse" type="password" autocomplete="new-password" required minlength="8"></label>
+      <label>Confirme le mot de passe<input name="confirmation" type="password" autocomplete="new-password" required minlength="8"></label>
+      <p class="aide">Au moins 8 caractères, avec des lettres et des chiffres.</p>
+      <button class="principal" type="submit">Créer mon compte</button>
+    </form>
+
+    <p id="msgCompte" class="msg" role="alert"></p>
+
+    <details class="serveur">
+      <summary>Serveur Clipia</summary>
+      <label>Adresse du serveur<input id="champServeur" placeholder="https://mon-serveur-clipia.fr" inputmode="url" autocapitalize="none" spellcheck="false"></label>
+      <button type="button" id="bServeur">Enregistrer</button>
+    </details>
+  </div>
+</section>
+
+<!-- Appli -->
+<section id="ecranAppli" class="ecran" hidden>
+  <header class="barre">
+    <div class="marque"><img src="icones/stream-32.png" alt=""> Clipia <span>Stream</span></div>
+    <input id="recherche" type="search" placeholder="Rechercher une chaîne, une radio…" aria-label="Rechercher">
+    <button id="bInstaller" class="installer" hidden>Installer l'appli</button>
+    <button id="bProfil" class="profil" aria-haspopup="true"><span id="avatar"></span></button>
+    <div id="menuProfil" class="menu" hidden>
+      <p id="nomProfil"></p><p id="emailProfil" class="discret"></p>
+      <button id="bDeconnexion">Se déconnecter</button>
+    </div>
+  </header>
+  <nav id="cats" class="cats"></nav>
+  <main id="contenu"></main>
+</section>
+
+<!-- Lecteur -->
+<div id="lecteur" class="lecteur" hidden>
+  <div class="pastille" id="lecPastille"></div>
+  <div class="lec-txt"><strong id="lecNom"></strong><span id="lecEtat">En direct</span></div>
+  <button id="lecPlay" aria-label="Lecture / pause">⏸</button>
+  <button id="lecStop" aria-label="Arrêter">✕</button>
+  <audio id="audio" preload="none"></audio>
+</div>
+
+<div id="toast" class="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script src="catalogue.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

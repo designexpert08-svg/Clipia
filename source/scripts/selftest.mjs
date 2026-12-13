@@ -131,6 +131,58 @@ const { creerTeam } = await import(new URL('../server/team.js', import.meta.url)
   });
   tm._ecrire(); fs.rmSync(dossier, { recursive: true, force: true });
 }
+// Clipia Stream : inscription, connexion par identifiant ou e-mail, Google (vérifié côté serveur), favoris
+const { creerStreamComptes } = await import(new URL('../server/stream-comptes.js', import.meta.url));
+{
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'clipia-stream-'));
+  const CID = 'cid-test.apps.googleusercontent.com';
+  const jetons = {
+    bon: { aud: CID, iss: 'https://accounts.google.com', exp: String(Math.floor(Date.now() / 1000) + 600), email: 'Marie@Exemple.fr', email_verified: 'true', sub: 'g-1', name: 'Marie' },
+    neuf: { aud: CID, iss: 'accounts.google.com', exp: String(Math.floor(Date.now() / 1000) + 600), email: 'jean.dupont@gmail.com', email_verified: true, sub: 'g-2', name: 'Jean' },
+    autre: { aud: 'pirate.apps.googleusercontent.com', iss: 'accounts.google.com', exp: String(Math.floor(Date.now() / 1000) + 600), email: 'x@y.fr', email_verified: true, sub: 'g-3' }
+  };
+  const fetchFn = async (u) => { const k = new URL(u).searchParams.get('id_token').replace(/^jwt-/, '').split('.')[0]; return jetons[k] ? { ok: true, json: async () => jetons[k] } : { ok: false, json: async () => ({}) }; };
+  const sc = creerStreamComptes({ dossier, googleClientId: () => CID, fetchFn });
+  const appel = async (methode, chemin, corps, session) => {
+    let sortie = null; const json = (r, d, c = 200) => { sortie = { code: c, json: d }; };
+    await sc.routes({ method: methode, headers: session ? { 'x-clipia-stream': session } : {} }, {}, '/api/stream' + chemin, async () => corps || {}, json);
+    return sortie;
+  };
+  const cfg = await appel('GET', '/config');
+  const faible = await appel('POST', '/inscription', { identifiant: 'marie.d', email: 'marie@exemple.fr', motDePasse: 'court' });
+  const ins = await appel('POST', '/inscription', { identifiant: 'Marie.D', email: 'marie@exemple.fr', motDePasse: 'motdepasse9', nom: 'Marie' });
+  const doublon = await appel('POST', '/inscription', { identifiant: 'marie.d', email: 'autre@exemple.fr', motDePasse: 'motdepasse9' });
+  const parId = await appel('POST', '/connexion', { identifiant: 'marie.d', motDePasse: 'motdepasse9' });
+  const parMail = await appel('POST', '/connexion', { identifiant: 'MARIE@exemple.fr', motDePasse: 'motdepasse9' });
+  const faux = await appel('POST', '/connexion', { identifiant: 'marie.d', motDePasse: 'mauvais99' });
+  const fav = await appel('PUT', '/favoris', { favoris: ['fip', 'france-inter', '<script>'] }, parId.json.session);
+  const favLu = await appel('GET', '/favoris', null, parMail.json.session);
+  const jwt = (k) => 'jwt-' + k + '.0123456789abcdefghij';
+  const gRelie = await appel('POST', '/google', { credential: jwt('bon') });
+  const gNeuf = await appel('POST', '/google', { credential: jwt('neuf') });
+  const gAutre = await appel('POST', '/google', { credential: jwt('autre') });
+  const gFaux = await appel('POST', '/google', { credential: jwt('inconnu') });
+  const gMdp = await appel('POST', '/connexion', { identifiant: 'jean.dupont', motDePasse: 'motdepasse9' });
+  const sansSession = await appel('GET', '/moi');
+  const deco = await appel('POST', '/deconnexion', null, parId.json.session);
+  const apresDeco = await appel('GET', '/moi', null, parId.json.session);
+  t('stream : inscription, connexion par identifiant ou e-mail, favoris, déconnexion', () => {
+    assert.equal(cfg.json.google, CID);
+    assert.equal(faible.code, 400); assert.equal(ins.code, 200); assert.equal(ins.json.moi.identifiant, 'marie.d');
+    assert.equal(doublon.code, 409); assert.equal(parId.code, 200); assert.equal(parMail.code, 200); assert.equal(faux.code, 401);
+    assert.deepEqual(fav.json.favoris, ['fip', 'france-inter']); assert.deepEqual(favLu.json.favoris, ['fip', 'france-inter']);
+    assert.equal(sansSession.code, 401); assert.equal(deco.code, 200); assert.equal(apresDeco.code, 401);
+    assert.ok(!JSON.stringify(sc._donnees()).includes('motdepasse9'), 'mot de passe jamais gardé en clair');
+    assert.ok(!JSON.stringify(sc._donnees()).includes(parId.json.session), 'jeton de session jamais gardé en clair');
+  });
+  t('stream : connexion Google vérifiée côté serveur (compte relié ou créé, jeton étranger refusé)', () => {
+    assert.equal(gRelie.code, 200); assert.equal(gRelie.json.moi.id, ins.json.moi.id, 'même e-mail vérifié : compte relié'); assert.equal(gRelie.json.moi.google, true);
+    assert.equal(gNeuf.code, 200); assert.equal(gNeuf.json.moi.identifiant, 'jean.dupont'); assert.equal(gNeuf.json.moi.motDePasse, false);
+    assert.equal(gAutre.code, 401); assert.equal(gFaux.code, 401);
+    assert.equal(gMdp.code, 401); assert.match(gMdp.json.erreur, /Google/);
+  });
+  fs.rmSync(dossier, { recursive: true, force: true });
+}
 // Vente par abonnement : Stripe simulé (aucun appel réseau)
 {
   const { creerVente } = await import(new URL('../server/vente.js', import.meta.url));
